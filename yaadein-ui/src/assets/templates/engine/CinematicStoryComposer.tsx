@@ -6,37 +6,23 @@ import {
   ChevronDown,
   ExternalLink,
   Gift,
-  Globe,
   Hotel,
   MapPin,
   Music,
   Pause,
-  Sparkles,
   Volume2,
   X,
 } from "lucide-react";
-import type { InviteData, RevealStyle, RsvpSubmission, StoryHotel } from "../core/types";
+import type { InviteData, RevealStyle, StoryHotel } from "../core/types";
 import { resolveStory } from "../core/story";
 import { formatString, getStrings } from "../core/strings";
 import { CountdownTimer } from "./CountdownTimer";
 import { ShareInviteButton } from "./ShareInviteButton";
+import { WhatsAppRsvp } from "./WhatsAppRsvp";
 import { YaadeinGalleryBridge } from "./YaadeinGalleryBridge";
 import { buildMapsLink } from "./LuxurySections";
 import { BotanicalSprigSvg } from "./Motifs";
 import { RevealOverlay } from "./RevealOverlay";
-
-export interface CinematicHotel {
-  name: string;
-  tag: string;
-  description: string;
-  imageUrl: string;
-  bookingNote?: string;
-}
-
-export interface CinematicFaqItem {
-  question: string;
-  answer: string;
-}
 
 export interface CinematicStorySpec {
   id: string;
@@ -66,66 +52,6 @@ export interface CinematicStorySpec {
   dressCodeImageUrl: string;
   /** Fanned Polaroid gallery images */
   galleryImages: string[];
-  /** Day-tabbed schedule data */
-  scheduleDays: Array<{
-    day: string;
-    events: Array<{ time: string; title: string; description: string }>;
-  }>;
-  womenAttire: string;
-  menAttire: string;
-  hotels: CinematicHotel[];
-  faqs: CinematicFaqItem[];
-  giftNote: string;
-  directGiftDetails: string;
-  chapterLabels: {
-    countdownEyebrow: string;
-    countdownScript: string;
-    countdownQuote: string;
-    whereScript: string;
-    venueBlurb: string;
-    galleryScript: string;
-    galleryQuote: string;
-    scheduleScript: string;
-    dressScript: string;
-    dressSubtitle: string;
-    stayScript: string;
-    giftScript: string;
-    faqScript: string;
-    closingScript: string;
-    closingNote: string;
-  };
-}
-
-// Removed in A2b-4c together with the RSVP form.
-const RSVP_FORM_COPY = {
-  sendRsvp: "Send RSVP",
-  rsvpHeading: "We can't wait!",
-  attendingYes: "Joyfully accepts",
-  attendingNo: "Regretfully declines",
-};
-
-function ConfettiBurst({ active, color }: { active: boolean; color: string }) {
-  if (!active) return null;
-  const pieces = Array.from({ length: 24 }, (_, i) => i);
-  const palette = [color, "#E5B94C", "#FFFFFF", "#7DA2C8", "#F4D5C7"];
-  return (
-    <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex justify-center overflow-hidden" aria-hidden="true">
-      {pieces.map((i) => {
-        const angle = (i - 12) * 14;
-        const drift = (i - 12) * 11;
-        return (
-          <motion.span
-            key={i}
-            initial={{ y: 10, x: 0, opacity: 1, rotate: 0 }}
-            animate={{ y: 240, x: drift, opacity: 0, rotate: angle * 2 }}
-            transition={{ duration: 1.6, delay: (i % 6) * 0.05, ease: "easeOut" }}
-            className="h-2.5 w-1.5 rounded-xs"
-            style={{ backgroundColor: palette[i % palette.length] }}
-          />
-        );
-      })}
-    </div>
-  );
 }
 
 export function CinematicStoryComposer({
@@ -134,18 +60,21 @@ export function CinematicStoryComposer({
   mode = "live",
   viewportMode,
   revealOverride,
-  onRsvpSubmit,
+  playReveal = false,
 }: {
   data: InviteData;
   spec: CinematicStorySpec;
   mode?: "live" | "preview" | "edit";
   viewportMode?: "mobile" | "desktop";
   revealOverride?: RevealStyle;
-  onRsvpSubmit?: (payload: RsvpSubmission) => void;
+  playReveal?: boolean;
 }) {
   const useOverrideReveal = Boolean(revealOverride && revealOverride !== "none");
   const skipCover =
-    mode === "edit" || mode === "preview" || revealOverride === "none" || useOverrideReveal;
+    mode === "edit" ||
+    (mode === "preview" && !playReveal) ||
+    revealOverride === "none" ||
+    useOverrideReveal;
   const [opened, setOpened] = useState(skipCover);
   const [playingRevealVideo, setPlayingRevealVideo] = useState(false);
   const revealVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -159,21 +88,8 @@ export function CinematicStoryComposer({
   const [showDirectGift, setShowDirectGift] = useState(false);
   const [activeHotel, setActiveHotel] = useState<StoryHotel | null>(null);
 
-  // Extended RSVP state
-  const [guestName, setGuestName] = useState("");
-  const [phoneCode, setPhoneCode] = useState("+91");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
-  const [attending, setAttending] = useState<"yes" | "no">("yes");
-  const [guestCount, setGuestCount] = useState(1);
-  const [dietary, setDietary] = useState<string[]>([]);
-  const [mainCourse, setMainCourse] = useState("Vegetarian");
-  const [songRequest, setSongRequest] = useState("");
-  const [message, setMessage] = useState("");
-  const [rsvpSent, setRsvpSent] = useState(false);
-
-const ui = getStrings(data.language);
-    const story = resolveStory(data, spec.id);
+  const ui = getStrings(data.language);
+  const story = resolveStory(data, spec.id);
   const isForcedMobile = viewportMode === "mobile";
   const ContentTag = viewportMode ? "article" : "main";
 
@@ -208,34 +124,6 @@ const ui = getStrings(data.language);
     } else {
       audioRef.current.play().then(() => setMusicPlaying(true)).catch(() => {});
     }
-  };
-
-  const toggleDietary = (item: string) => {
-    setDietary((prev) =>
-      prev.includes(item) ? prev.filter((x) => x !== item) : [...prev, item]
-    );
-  };
-
-  const handleRsvpSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!guestName.trim()) return;
-    onRsvpSubmit?.({
-      guestName: guestName.trim(),
-      attending,
-      guestCount: attending === "yes" ? guestCount : 0,
-      selectedEventIds: data.itinerary.map((ev) => ev.id),
-      mealPreference: mainCourse,
-      note: [
-        phone ? `${phoneCode} ${phone}` : "",
-        email,
-        dietary.length ? `Allergies: ${dietary.join(", ")}` : "",
-        songRequest ? `Song: ${songRequest}` : "",
-        message,
-      ]
-        .filter(Boolean)
-        .join(" | "),
-    });
-    setRsvpSent(true);
   };
 
   const activeDay = story.scheduleDays[activeDayIdx] ?? story.scheduleDays[0];
@@ -590,7 +478,7 @@ const ui = getStrings(data.language);
                       key={url}
                       type="button"
                       onClick={() => setActivePolaroid(idx)}
-                      aria-label={`View moment ${idx + 1}`}
+                      aria-label={formatString(ui.viewMoment, { n: idx + 1 })}
                       className="absolute cursor-pointer rounded-sm border border-black/5 bg-white p-2 pb-6 shadow-xl transition-all duration-300"
                       style={{
                         transform: `rotate(${rot}deg) scale(${isActive ? 1.04 : 0.92})`,
@@ -601,7 +489,7 @@ const ui = getStrings(data.language);
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={url}
-                        alt={`Memory ${idx + 1}`}
+                        alt={formatString(ui.memoryAlt, { n: idx + 1 })}
                         className="h-48 w-44 object-cover"
                       />
                     </button>
@@ -609,7 +497,10 @@ const ui = getStrings(data.language);
                 })}
               </div>
               <p className="mt-2 text-[10px] tracking-widest uppercase opacity-65">
-                Tap card to cycle · {activePolaroid + 1}/{Math.min(spec.galleryImages.length, 6)}
+                {formatString(ui.tapToCycle, {
+                  current: activePolaroid + 1,
+                  total: Math.min(spec.galleryImages.length, 6),
+                })}
               </p>
             </section>
 
@@ -685,7 +576,7 @@ const ui = getStrings(data.language);
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={spec.dressCodeImageUrl}
-                  alt="Dress code inspiration"
+                  alt={ui.chapterDress}
                   className="aspect-[4/3] w-full object-cover"
                 />
               </div>
@@ -885,209 +776,15 @@ const ui = getStrings(data.language);
               </div>
             </section>
 
-            {/* Rich RSVP Form with Confetti */}
-            <section className="relative overflow-hidden rounded-2xl border border-white bg-white/92 p-6 text-left shadow-md">
-              <ConfettiBurst active={rsvpSent} color={spec.accentColor} />
-              <div className="text-center">
-                <h2 className="font-serif-playfair text-2xl font-medium">RSVP</h2>
-                <p className="font-script-italianno text-3xl" style={{ color: spec.accentColor }}>
-                  {RSVP_FORM_COPY.rsvpHeading}
-                </p>
-                <p className="text-[11px]" style={{ color: spec.mutedColor }}>
-                  {data.rsvp.deadlineText}
-                </p>
-              </div>
-
-              {rsvpSent ? (
-                <div className="mt-5 rounded-xl bg-[#F4F8FC] p-5 text-center">
-                  <Sparkles className="mx-auto h-7 w-7" style={{ color: spec.accentColor }} />
-                  <h4 className="font-serif-playfair mt-2 text-xl">
-                    Grazie, {guestName}!
-                  </h4>
-                  <p className="mt-1 text-xs" style={{ color: spec.mutedColor }}>
-                    Your RSVP has been received.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setRsvpSent(false)}
-                    className="mt-3 cursor-pointer text-[11px] font-semibold underline"
-                    style={{ color: spec.accentColor }}
-                  >
-                    Update response
-                  </button>
-                </div>
-              ) : (
-                <form onSubmit={handleRsvpSubmit} className="mt-5 space-y-3 text-xs">
-                  <div>
-                    <label htmlFor="cinematic-rsvp-name" className="mb-1 block font-semibold">
-                      Full name *
-                    </label>
-                    <input
-                      id="cinematic-rsvp-name"
-                      name="rsvpName"
-                      required
-                      value={guestName}
-                      onChange={(e) => setGuestName(e.target.value)}
-                      placeholder="Your name"
-                      className="w-full rounded-lg border border-black/15 px-3 py-2 outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="cinematic-rsvp-phone" className="mb-1 block font-semibold">
-                      Phone number
-                    </label>
-                    <div className="flex gap-2">
-                      <select
-                        aria-label="Country code"
-                        value={phoneCode}
-                        onChange={(e) => setPhoneCode(e.target.value)}
-                        className="rounded-lg border border-black/15 bg-white px-2 py-2"
-                      >
-                        <option value="+91">🇮🇳 +91</option>
-                        <option value="+39">🇮🇹 +39</option>
-                        <option value="+1">🇺🇸 +1</option>
-                        <option value="+44">🇬🇧 +44</option>
-                      </select>
-                      <input
-                        id="cinematic-rsvp-phone"
-                        name="rsvpPhone"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        placeholder="98765 43210"
-                        className="flex-1 rounded-lg border border-black/15 px-3 py-2 outline-none"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label htmlFor="cinematic-rsvp-email" className="mb-1 block font-semibold">
-                      Email
-                    </label>
-                    <input
-                      id="cinematic-rsvp-email"
-                      name="rsvpEmail"
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@example.com"
-                      className="w-full rounded-lg border border-black/15 px-3 py-2 outline-none"
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    {(["yes", "no"] as const).map((choice) => (
-                      <button
-                        key={choice}
-                        type="button"
-                        onClick={() => setAttending(choice)}
-                        className={`cursor-pointer rounded-lg border px-2 py-2 font-semibold ${
-                          attending === choice ? "text-white" : "bg-white text-[#211E24]"
-                        }`}
-                        style={
-                          attending === choice
-                            ? { backgroundColor: spec.accentColor, borderColor: spec.accentColor }
-                            : { borderColor: "rgba(0,0,0,0.15)" }
-                        }
-                      >
-                        {choice === "yes" ? RSVP_FORM_COPY.attendingYes : RSVP_FORM_COPY.attendingNo}
-                      </button>
-                    ))}
-                  </div>
-                  {attending === "yes" && (
-                    <>
-                      <div className="flex items-center justify-between rounded-lg border border-black/10 px-3 py-2">
-                        <span className="font-semibold">Guests</span>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setGuestCount((c) => Math.max(1, c - 1))}
-                            className="h-6 w-6 cursor-pointer rounded-full border"
-                          >
-                            −
-                          </button>
-                          <span className="w-4 text-center font-bold">{guestCount}</span>
-                          <button
-                            type="button"
-                            onClick={() => setGuestCount((c) => Math.min(8, c + 1))}
-                            className="h-6 w-6 cursor-pointer rounded-full border"
-                          >
-                            +
-                          </button>
-                        </div>
-                      </div>
-                      <div>
-                        <span className="mb-1 block font-semibold">Dietary / Allergies</span>
-                        <div className="flex flex-wrap gap-1.5">
-                          {["Nut-free", "Gluten-free", "Dairy-free", "Halal", "Jain"].map((opt) => (
-                            <button
-                              key={opt}
-                              type="button"
-                              onClick={() => toggleDietary(opt)}
-                              className={`cursor-pointer rounded-full border px-2.5 py-1 text-[10px] font-medium ${
-                                dietary.includes(opt) ? "text-white" : "bg-white"
-                              }`}
-                              style={
-                                dietary.includes(opt)
-                                  ? { backgroundColor: spec.accentColor, borderColor: spec.accentColor }
-                                  : { borderColor: "rgba(0,0,0,0.15)" }
-                              }
-                            >
-                              {opt}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                      <div>
-                        <label htmlFor="cinematic-course" className="mb-1 block font-semibold">
-                          Main Course
-                        </label>
-                        <select
-                          id="cinematic-course"
-                          value={mainCourse}
-                          onChange={(e) => setMainCourse(e.target.value)}
-                          className="w-full rounded-lg border border-black/15 bg-white px-3 py-2"
-                        >
-                          <option>Vegetarian</option>
-                          <option>Vegan</option>
-                          <option>Grilled Fish</option>
-                          <option>Roast Chicken</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label htmlFor="cinematic-song" className="mb-1 block font-semibold">
-                          Song Request
-                        </label>
-                        <input
-                          id="cinematic-song"
-                          value={songRequest}
-                          onChange={(e) => setSongRequest(e.target.value)}
-                          placeholder="What gets you on the dance floor?"
-                          className="w-full rounded-lg border border-black/15 px-3 py-2 outline-none"
-                        />
-                      </div>
-                    </>
-                  )}
-                  <div>
-                    <label htmlFor="cinematic-msg" className="mb-1 block font-semibold">
-                      Note for the Couple
-                    </label>
-                    <textarea
-                      id="cinematic-msg"
-                      rows={2}
-                      value={message}
-                      onChange={(e) => setMessage(e.target.value)}
-                      placeholder="Write a warm wish..."
-                      className="w-full rounded-lg border border-black/15 px-3 py-2 outline-none"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    className="w-full cursor-pointer rounded-full py-2.5 text-xs font-semibold tracking-[0.2em] text-white uppercase shadow-md transition-transform hover:scale-[1.01]"
-                    style={{ backgroundColor: spec.accentColor }}
-                  >
-                    {RSVP_FORM_COPY.sendRsvp}
-                  </button>
-                </form>
-              )}
-            </section>
+            {/* RSVP via WhatsApp */}
+            <WhatsAppRsvp
+              data={data}
+              accentColor={spec.accentColor}
+              surfaceColor="#FFFFFF"
+              textColor={spec.inkColor}
+              mutedColor={spec.mutedColor}
+              borderColor={`${spec.accentColor}35`}
+            />
 
             {/* Optional Yaadein Gallery Add-On (OFF by default in standalone mode) */}
             {data.yaadeinGallery.enabled && (
@@ -1112,7 +809,7 @@ const ui = getStrings(data.language);
           <button
             type="button"
             onClick={toggleMusic}
-            aria-label={musicPlaying ? "Mute music" : "Play music"}
+            aria-label={musicPlaying ? ui.muteMusic : ui.playMusic}
             className="fixed right-4 bottom-4 z-40 flex h-11 w-11 cursor-pointer items-center justify-center rounded-full bg-[#1C2836] text-white shadow-xl transition-transform hover:scale-105"
           >
             {musicPlaying ? (
@@ -1139,7 +836,7 @@ const ui = getStrings(data.language);
                   <h4 className="font-serif-playfair text-xl">{activeHotel.name}</h4>
                   <button
                     type="button"
-                    aria-label="Close hotel details"
+                    aria-label={ui.closeHotel}
                     onClick={() => setActiveHotel(null)}
                     className="cursor-pointer rounded-full p-1 hover:bg-black/5"
                   >
@@ -1180,7 +877,7 @@ const ui = getStrings(data.language);
         bgColor={spec.doorColor || spec.accentColor}
         accentColor="#FFFFFF"
         textColor="#FFFFFF"
-        autoSkipInEdit={mode === "edit" || mode === "preview"}
+        autoSkipInEdit={(mode === "edit" || mode === "preview") && !playReveal}
         onUnveil={() => {
           if (data.audio.enabled && data.audio.audioUrl) {
             if (!audioRef.current) {

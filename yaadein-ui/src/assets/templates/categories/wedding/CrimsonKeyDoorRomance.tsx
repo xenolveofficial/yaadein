@@ -37,6 +37,7 @@ export function CrimsonKeyDoorRomance({
   mode = "live",
   viewportMode,
   revealOverride,
+  playReveal,
   onRsvpSubmit,
 }: TemplateProps) {
   const story = resolveStory(data, "wedding-crimson-key-door");
@@ -227,7 +228,7 @@ export function CrimsonKeyDoorRomance({
       eyebrow={data.eyebrow || "YOU ARE CORDIALLY INVITED"}
       displayDate={data.displayDate || "OCTOBER 30, 2027"}
       displayTime={data.displayTime || "PARIS, FRANCE"}
-      autoSkipInEdit={mode === "edit" || mode === "preview"}
+      autoSkipInEdit={(mode === "edit" || mode === "preview") && !playReveal}
     >
       <div className="relative min-h-screen w-full bg-[#151111] font-sans-montserrat antialiased text-[#FBF5EE] selection:bg-[#6E1016] selection:text-[#FBF5EE] overflow-x-hidden">
         {/* Custom Keyframe Animations */}

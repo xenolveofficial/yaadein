@@ -176,6 +176,8 @@ export interface TemplateProps {
   mode?: "live" | "preview" | "edit";
   viewportMode?: "mobile" | "desktop";
   revealOverride?: RevealStyle;
+  /** In `preview` mode, still play the opening reveal (used on the invite detail page). */
+  playReveal?: boolean;
   onRsvpSubmit?: (payload: RsvpSubmission) => void;
   onFieldSelect?: (fieldKey: string) => void;
 }

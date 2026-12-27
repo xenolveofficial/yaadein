@@ -36,6 +36,7 @@ export function WhiteFeathersRomance({
   mode = "live",
   viewportMode,
   revealOverride,
+  playReveal,
   onRsvpSubmit,
 }: TemplateProps) {
   const story = resolveStory(data, "wedding-white-feathers");
@@ -226,7 +227,7 @@ export function WhiteFeathersRomance({
       eyebrow={data.eyebrow || "YOU ARE CORDIALLY INVITED"}
       displayDate={data.displayDate || "DECEMBER 18, 2027"}
       displayTime={data.displayTime || "SALZBURG, AUSTRIA"}
-      autoSkipInEdit={mode === "edit" || mode === "preview"}
+      autoSkipInEdit={(mode === "edit" || mode === "preview") && !playReveal}
     >
       <div className="relative min-h-screen w-full bg-[#FAF9F6] font-sans-montserrat antialiased text-[#1E242E] selection:bg-[#E6ECF3] selection:text-[#243247] overflow-x-hidden">
         {/* Custom Keyframe Animations */}

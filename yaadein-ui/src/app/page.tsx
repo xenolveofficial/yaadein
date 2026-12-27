@@ -5,7 +5,9 @@ import { InvitesHowItWorksSection } from "@/components/organisms/InvitesHowItWor
 import { TemplateShowcaseSection } from "@/components/organisms/TemplateShowcaseSection"
 import { PricingTeaserSection } from "@/components/organisms/PricingTeaserSection"
 import { QrShareCardSection } from "@/components/organisms/QrShareCardSection"
+import { QrShareSection } from "@/components/organisms/QrShareSection"
 import { Footer } from "@/components/organisms/Footer"
+import { isQrShareLive } from "@/lib/featureFlags"
 
 export const metadata: Metadata = {
   title: "Yaadein — Digital Invitations for Weddings & Birthdays",
@@ -35,7 +37,7 @@ export default function LandingPage() {
         <InvitesHowItWorksSection />
         <TemplateShowcaseSection />
         <PricingTeaserSection />
-        <QrShareCardSection />
+        {isQrShareLive() ? <QrShareSection /> : <QrShareCardSection />}
       </main>
       <Footer />
     </div>

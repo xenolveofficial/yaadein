@@ -39,6 +39,7 @@ export function LavenderTulleRomance({
   mode = "live",
   viewportMode,
   revealOverride,
+  playReveal,
   onRsvpSubmit,
 }: TemplateProps) {
   const story = resolveStory(data, "wedding-lavender-tulle");
@@ -169,7 +170,7 @@ export function LavenderTulleRomance({
       eyebrow={data.eyebrow || "YOU ARE CORDIALLY INVITED"}
       displayDate={data.displayDate}
       displayTime={data.displayTime}
-      autoSkipInEdit={mode === "edit" || mode === "preview"}
+      autoSkipInEdit={(mode === "edit" || mode === "preview") && !playReveal}
     >
       <div className="relative min-h-screen w-full bg-[#F6F2EE] font-sans-montserrat antialiased text-[#2A2033] selection:bg-[#EAE1F2] selection:text-[#352246] overflow-x-hidden">
         {/* Custom CSS Keyframes for Ambient Effects */}

@@ -2,19 +2,31 @@ import * as React from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { landingContent } from "@/content/landing.content"
+import { isQrShareLive } from "@/lib/featureFlags"
 
 export interface FooterProps {
   className?: string
 }
 
 export function Footer({ className }: FooterProps) {
-  const { blurb, tagline, columns, copyright } = landingContent.footer
+  const footer = landingContent.footer
+  const qrLive = isQrShareLive()
+  const blurb = qrLive ? footer.blurbWithQr : footer.blurb
+  const tagline = qrLive ? footer.taglineWithQr : footer.tagline
+  const columns = qrLive
+    ? [footer.columns[0], footer.qrColumn, ...footer.columns.slice(1)]
+    : footer.columns
+  const copyright = footer.copyright
 
   return (
     <footer className={`bg-surface-dark pt-16 pb-8 ${className ?? ""}`}>
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Top section */}
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-8 pb-12 border-b border-white/10">
+        <div
+          className={`grid grid-cols-2 gap-8 pb-12 border-b border-white/10 ${
+            qrLive ? "md:grid-cols-4" : "md:grid-cols-3"
+          }`}
+        >
           {/* Brand col */}
           <div className="col-span-2 md:col-span-1 flex flex-col gap-4">
             <Image

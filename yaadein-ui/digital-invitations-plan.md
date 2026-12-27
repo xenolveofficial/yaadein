@@ -1,6 +1,6 @@
 # Digital Invitations: Implementation Plan
 
-Last updated: 2026-12-14. Status legend: `[ ] pending`, `[-] in progress`, `[x] done`.
+Last updated: 2026-12-26. Status legend: `[ ] pending`, `[-] in progress`, `[x] done`.
 
 ## 1. Overview
 
@@ -187,16 +187,18 @@ The templates were pushed as a demo (public studio, prices, uploads, fake RSVP).
   3. Edit `CinematicStoryComposer.tsx` to read from `data.story`, remove the language switch and RSVP form, and add the WhatsApp button.
   4. Bound the content sizes (max days, events, hotels, FAQs) so the server schema in B3 can enforce the same limits.
 - **Relevant context:** `engine/CinematicStoryComposer.tsx`, `categories/wedding/MediterraneanBalconyDoors.tsx`, `categories/wedding/AzureSeaVowsCinematic.tsx`, `core/themeSamples.ts`.
-- **Status:** [-] in progress. Split into small steps:
+- **Status:** [x] done except the type cleanup at the end of A2b-5 (blocked by an open question, see below). Split into small steps:
   - A2b-1: [x] done. `StoryContent` type, `InviteData.story?`, `core/storyLimits.ts` with tests (additive).
   - A2b-2: [x] done. Sample story text lives in `core/storySamples.ts`, attached in `themeSamples.ts`, checked against the limits by a test.
   - A2b-3: [x] done. `core/strings.ts` dictionary (EN, KN, TA, TE, ML) with tests. KN/TA/TE/ML are machine drafts; `REVIEWED_LANGUAGES` lists only `en` until native review (D4 must require all five).
-  - A2b-4: rewrite `CinematicStoryComposer.tsx`, in four steps:
+  - A2b-4: [x] done (2026-12-26). Rewrite `CinematicStoryComposer.tsx`, in four steps:
     - 4a: read schedule, attire, hotels, FAQs, gift and chapter text from `data.story` (fallback `STORY_SAMPLES[spec.id]`); index keys; hotel stock photos replaced by an icon header (a customer's hotel must not show someone else's photo).
     - 4b: replace `LANG_COPY`, the EN/IT/HI switch and all hard-coded labels with `getStrings(data.language)`.
     - 4c: remove the RSVP form, "Grazie", `ConfettiBurst` and the form state; add `WhatsAppRsvp`.
     - 4d: audio is deferred to A4 (the composer keeps `audioUrl` until presets exist).
-  - A2b-5: trim the two spec files to design data, then remove `RsvpSubmission` and `onRsvpSubmit`.
+    - 4c result: the RSVP form, "Grazie", `ConfettiBurst`, the form state, `handleRsvpSubmit` and the `onRsvpSubmit` prop are gone; `WhatsAppRsvp` is mounted instead. The leftover English strings (polaroid hint, photo labels, music and hotel-close labels, dress-code alt text) now come from `getStrings`. `tsc`, tests (124) and eslint on the file are clean.
+  - A2b-5: [-] partly done (2026-12-26). The two spec files and `CinematicStorySpec` now hold design data only (colours, images, reveal variant); `CinematicHotel` and `CinematicFaqItem` are removed. **Not done:** removing `RsvpSubmission` and `TemplateProps.onRsvpSubmit` from `core/types.ts`.
+    - **Open question:** five other registered wedding templates still have their own fake RSVP forms and use `onRsvpSubmit`: `LavenderTulleRomance`, `BlushPetalRomance`, `WhiteFeathersRomance`, `BordeauxLaceRomance`, `CrimsonKeyDoorRomance` (ids `wedding-lavender-tulle`, `wedding-blush-petals`, `wedding-white-feathers`, `wedding-bordeaux-lace`, `wedding-crimson-key-door`). They are in `registry/loaders.ts` and `metadata.ts` (and have `STORY_SAMPLES` entries), but are not in the "Launch templates (REVISED)" table above, which lists 13 wedding templates. The type cleanup cannot finish until the user decides: (a) remove them from the registry, or (b) give them the same treatment as the cinematic templates (WhatsApp button, shared strings, `data.story`).
   - Decision: the 15 `chapterLabels` move into `story.chapters` (all strings, sample-filled). The studio will expose only the few that are real content (venue blurb, quotes, closing note).
 
 ### A3. Replace RSVP with the WhatsApp button; fix share URL, PIN and maps link
@@ -241,12 +243,12 @@ The templates were pushed as a demo (public studio, prices, uploads, fake RSVP).
 
 ### B1. Config, pricing constant and slug rules
 - **Intent:** Put the shared rules in pure, testable code first.
-- **Expected outcomes:** `INVITATION_PRICE_PAISE = 49900` in `src/core/plans.py`. `src/core/invitations.py` has the slug regex (`^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$`, 3 to 40 chars), the reserved-word list (`admin`, `api`, `www`, `yaadein`, `login`, `signup`, `dashboard`, `i`, `e`, and so on), the allowed template-id set, allowed languages, and expiry helpers.
+- **Expected outcomes:** `INVITATION_PRICE_PAISE = 149900` in `src/core/plans.py`. `src/core/invitations.py` has the slug regex (`^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$`, 3 to 40 chars), the reserved-word list (`admin`, `api`, `www`, `yaadein`, `login`, `signup`, `dashboard`, `i`, `e`, and so on), the allowed template-id set, allowed languages, and expiry helpers.
 - **Todo:**
   1. Add the constant and the module.
   2. Add unit tests for slug validation and expiry math.
 - **Relevant context:** `src/core/plans.py`, `src/api/v1/events.py` (`_slugify`, line 85, as a style reference only).
-- **Status:** [ ] pending
+- **Status:** [x] done (2026-12-26). `INVITATION_PRICE_PAISE = 149900` is in `src/core/plans.py`. `src/core/invitations.py` has the slug rules (`slug_error`, `normalize_slug`, `is_valid_slug`), `RESERVED_SLUGS`, `ALLOWED_TEMPLATE_IDS` (all 27 registered ids, including the five Romance templates that are still an open question, see A2b-5), `ALLOWED_LANGUAGES`, `compute_expires_at`, `is_expired` and `event_date_error`. Tests: `tests/core/test_invitations.py` (68 tests, no database needed). Choices to confirm: expiry is the **start of the day after day 180 (UTC)**; the date cap is **365 days** from the anchor date; the slug rule also rejects `--` (double hyphen), which the plan's regex alone would allow.
 
 ### B2. Model, migration and RLS
 - **Intent:** Persist invitations and link payments to them.
@@ -257,7 +259,7 @@ The templates were pushed as a demo (public studio, prices, uploads, fake RSVP).
   3. Write the migration (raw SQL style like `e4f5a6b7c8d9`) and run `alembic upgrade head` locally, then `downgrade -1` and `upgrade head`.
   4. Update `src/migrations/versions/Table_schema.sql` with the new table and RLS.
 - **Relevant context:** `src/models/album.py` (JSONB pattern), `src/models/payment.py`, `src/migrations/versions/e4f5a6b7c8d9_add_payment_add_on_ids.py`.
-- **Status:** [ ] pending
+- **Status:** [x] done (2026-12-27). The user applied the SQL by hand in the Supabase SQL editor (the database was at `d3e4f5a6b7c8`, so `e4f5a6b7c8d9` was applied first, then `a1b2c3d4e5f7`; `alembic_version` was updated by hand) and confirmed every step worked. The downgrade path was not run. Original notes: code written 2026-12-26. Added `src/models/invitation.py`, `Payment.invitation_id`, registered `Invitation` in `src/models/__init__.py`, wrote `src/migrations/versions/a1b2c3d4e5f7_add_invitations.py` (`down_revision = "e4f5a6b7c8d9"`, `IF NOT EXISTS` style), and updated `Table_schema.sql` (table, indexes, `payments.invitation_id`, RLS and four owner policies). `tests/models/test_invitation_model.py` checks the model shape and that Alembic has the single head `a1b2c3d4e5f7` (no database needed). Still to do: run `alembic upgrade head`, `downgrade -1`, `upgrade head` locally. The `invitation_assets` table is left for B4b. The public page will be read by the API (service connection), so there is no anonymous RLS policy.
 
 ### B3. Schemas and content validation
 - **Intent:** Enforce text-only, bounded content on the server.
@@ -266,7 +268,9 @@ The templates were pushed as a demo (public studio, prices, uploads, fake RSVP).
   1. Write the models with `BaseSchema` (camelCase).
   2. Unit-test rejection of unknown fields, long text, and `javascript:` or `http:` URLs.
 - **Relevant context:** `src/schemas/event.py`, `src/schemas/payment.py`, UI `core/types.ts` after A2 (the two shapes must match).
-- **Status:** [ ] pending (depends on A2)
+- **Status:** [x] done (2026-12-27). `src/schemas/invitation.py` has `InviteContent` (mirrors `InviteData`; `extra="forbid"`; per-field limits; control characters rejected; `https://` only for links; hex-only swatches; the five languages; opening video checked against the 18 ids in `core/openingVideos.ts`), `InvitationCreate`, `InvitationUpdate` (partial; cannot set `status`, `slug`, `expiresAt` or `ownerId`), `SlugRequest`, `SlugCheckResponse`, `InvitationOwnerResponse`, `InvitationListItem` and `InvitationPublicResponse` (no owner id or status). `tests/schemas/test_invitation_schemas.py`: 45 tests, no database needed.
+  - **Decisions made in the schema (please confirm):** (1) `photoUrl`, `audio.audioUrl`, `yaadeinGallery.eventSlug` and `guestPin` are **rejected** from the client; the API fills `eventSlug` from the linked event and resolves photo ids to URLs (B4). (2) `audio.presetId` is **rejected until A4** supplies presets (`ALLOWED_AUDIO_PRESET_IDS` is empty). (3) Cinematic gallery photos are stored as `story.galleryAssetIds` (max 6), a new field that the UI `StoryContent` type does not have yet; the UI must add it when the editor (A5) and B4b are built. (4) `primaryDateISO` has an explicit alias, because `to_camel` would produce `primaryDateIso`. (5) The WhatsApp number is stored as digits only (country code added for a bare 10-digit number), the same rule as `buildWhatsAppLink`. (6) `itinerary` is capped at 12, `registry` at 5 and swatches at 6; the plan gave no numbers for these, so they are my choice.
+  - **Not covered yet:** the response `content` is a plain dict, because B4 will merge resolved image URLs into it; date-range and event-ownership checks need the database and belong to B4.
 
 ### B4. Invitations router: draft, update, slug check, list, public read
 - **Intent:** The CRUD surface for the owner and the unauthenticated read for the public page.
@@ -275,7 +279,12 @@ The templates were pushed as a demo (public studio, prices, uploads, fake RSVP).
   1. Create `src/api/v1/invitations.py`, register it in `src/api/v1/__init__.py` and `src/main.py` with `prefix="/api/v1/invitations"`.
   2. Add `Cache-Control` on the public read.
 - **Relevant context:** `src/api/deps.py` (`get_current_user`), `src/services/rate_limit.py`, `src/api/v1/events.py` (resolve and ownership patterns).
-- **Status:** [ ] pending
+- **Status:** [x] done (2026-12-27). The user ran `tests/api/test_invitations.py` against the real database (with a time limit) and **all 24 tests passed**. Original notes: code written 2026-12-27. `src/api/v1/invitations.py` is registered in `src/api/v1/__init__.py` and `src/main.py` under `/api/v1/invitations`. Endpoints: `POST ""`, `GET ""`, `GET /slug-check`, `GET /public/{slug}`, `GET /{id}`, `PATCH /{id}`, `PUT /{id}/slug`. Helpers `template_category` and `reservation_is_stale` were added to `core/invitations.py`; `SLUG_CHECK_RATE_LIMIT` and `SLUG_CHECK_RATE_WINDOW_SECONDS` (30 per 60 s per user) were added to `config.py`. `tests/api/test_invitations.py` has 24 tests (they collect cleanly); the 2 new helper tests in `tests/core` pass.
+  - **Behaviour confirmed by the user (2026-12-27):** all six points below, including no `DELETE` and no draft cap.
+  - **Test run (2026-12-27):** the user ran `tests/api/test_invitations.py` with no `DATABASE_URL` set, so every test that needs the database failed with a connection timeout to `localhost:5432` (the run took 1h21m before it was interrupted). Only `test_requires_login` passed. This says nothing about the code. Re-run against a real database.
+  - **Behaviour (now confirmed):** (1) another user's invitation returns **404**, not 403. (2) The date cap is anchored to `published_at`, or to "now" while still a draft. (3) Changing the date of a **published** invitation recomputes `expires_at` (a later date extends the page, an earlier one shortens it). (4) A taken-down (`unpublished`) invitation cannot be edited. (5) A stale unpaid slug is released when someone else claims it: the old draft keeps its content, loses its slug, and goes back to `draft`. (6) The public read replaces `yaadeinGallery.eventSlug` and the PIN with values from the linked event, and shows nothing if that event is no longer `active`. (7) Cache-Control on the public read is `public, max-age=60, stale-while-revalidate=300`.
+  - **Not included, on purpose:** no `DELETE` endpoint and no cap on drafts per user (the plan lists neither). Unpaid drafts and their photos are still the open purge question in the photo-uploads notes. `assets` (resolved image URLs) in responses is empty until B4b. Payment and the `pending_payment` transition are B5.
+  - **Pre-existing, not mine:** `mypy` reports 5 errors in `events.py` and `workers/tasks/media.py`; `ruff format --check` flags `models/user.py`.
 
 ### B4b. Image assets: upload, replace, delete (new)
 - **Intent:** Let the owner upload invitation photos through the API with server-side validation.

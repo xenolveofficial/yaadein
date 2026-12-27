@@ -6,6 +6,7 @@ import Image from "next/image"
 import { Menu, X } from "lucide-react"
 import { Button } from "@/components/atoms/Button"
 import { landingContent } from "@/content/landing.content"
+import { isQrShareLive } from "@/lib/featureFlags"
 import { cn } from "@/lib/utils"
 import * as Dialog from "@radix-ui/react-dialog"
 
@@ -16,7 +17,11 @@ export interface NavbarProps {
 export function Navbar({ className }: NavbarProps) {
   const [scrolled, setScrolled] = React.useState(false)
   const [open, setOpen] = React.useState(false)
-  const { links, cta } = landingContent.nav
+  const { cta, qrLink } = landingContent.nav
+  // "QR Share" goes before "Pricing", and only once the QR launch flag is on.
+  const links = isQrShareLive()
+    ? [...landingContent.nav.links.slice(0, -1), qrLink, ...landingContent.nav.links.slice(-1)]
+    : landingContent.nav.links
 
   React.useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 20)

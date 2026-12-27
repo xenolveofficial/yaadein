@@ -105,6 +105,7 @@ export function LuxuryInviteComposer({
   mode = "live",
   viewportMode,
   revealOverride,
+  playReveal,
   onFieldSelect,
   headerSlot,
   footerSlot,
@@ -114,6 +115,7 @@ export function LuxuryInviteComposer({
   mode?: "live" | "preview" | "edit";
   viewportMode?: "mobile" | "desktop";
   revealOverride?: RevealStyle;
+  playReveal?: boolean;
   onRsvpSubmit?: (payload: RsvpSubmission) => void;
   onFieldSelect?: (fieldKey: string) => void;
   headerSlot?: React.ReactNode;
@@ -123,7 +125,7 @@ export function LuxuryInviteComposer({
   const effectiveReveal =
     revealOverride ??
     (data.openingVideo?.enabled && data.openingVideo.videoId ? "video" : spec.revealStyle);
-  const skipReveal = mode === "edit" || mode === "preview";
+  const skipReveal = (mode === "edit" || mode === "preview") && !playReveal;
   const isForcedMobile = viewportMode === "mobile";
 
   const clickField = (key: string) => {

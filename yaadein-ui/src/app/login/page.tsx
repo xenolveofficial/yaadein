@@ -35,6 +35,12 @@ export default function LoginPage() {
     },
   });
 
+  React.useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("error") === "oauth_failed") {
+      toast.error("Google sign-in failed. Please try again.");
+    }
+  }, []);
+
   const onSubmit = async (data: LoginFormData) => {
     setIsLoading(true);
     try {
@@ -60,10 +66,14 @@ export default function LoginPage() {
   const handleGoogleSignIn = async () => {
     setIsGoogleLoading(true);
     try {
+      const next = new URLSearchParams(window.location.search).get("next");
+      const redirectTo = new URL("/auth/callback", window.location.origin);
+      if (next) redirectTo.searchParams.set("next", next);
+
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: redirectTo.toString(),
         },
       });
       if (error) {

@@ -4,8 +4,10 @@ export const landingContent = {
     links: [
       { label: "How it works", href: "/#how-it-works" },
       { label: "Templates", href: "/invites#catalog" },
-      { label: "Pricing", href: "/invites#pricing" },
+      { label: "Pricing", href: "/pricing" },
     ],
+    // Added before "Pricing" only when the QR launch flag is on (isQrShareLive).
+    qrLink: { label: "QR Share", href: "/qrshare" },
     cta: { label: "Browse Invitations →", href: "/invites" },
   },
 
@@ -67,7 +69,22 @@ export const landingContent = {
     cta: { label: "Browse Invitations →", href: "/invites" },
   },
 
-  // QR Share is phase 2: shown on the home page only as a "Coming soon" card.
+  // QR Share full section on the home page. Shown instead of qrCard when the
+  // QR launch flag is on (isQrShareLive).
+  qrSection: {
+    sectionLabel: "YAADEIN QR SHARE",
+    heading: "Collect every guest's photos in one gallery",
+    body: "Share a QR code at your event. Guests upload from their phones, and you get every moment in one place.",
+    benefits: [
+      "Guests scan and upload, with no app to install",
+      "One gallery for every moment of your event",
+      "Optional face search to find your own photos",
+    ],
+    cta: { label: "Explore QR Share →", href: "/qrshare" },
+    secondaryCta: { label: "Create a free event", href: "/dashboard/create-event" },
+  },
+
+  // QR Share "Coming soon" card on the home page, shown while the QR launch flag is off.
   qrCard: {
     badge: "Coming soon",
     heading: "Yaadein QR Share",
@@ -77,20 +94,16 @@ export const landingContent = {
   },
 
   // Original QR photo-sharing copy. Kept for the phase 2 /qrshare landing page,
-  // and read by HeroSection, HowItWorksSection, FeatureSection and TestimonialsSection.
+  // and read by HeroSection, HowItWorksSection and FeatureSection.
   qrShare: {
     hero: {
       sectionLabel: "FOR INDIAN WEDDINGS & CELEBRATIONS",
       h1: "Every guest's photo. One beautiful gallery.",
       subheading:
-        "Share a QR code. Guests upload from their phones. You get every candid moment — organized, searchable, and yours forever.",
+        "Share a QR code. Guests upload from their phones. You get every candid moment in one gallery, organized and ready to download.",
       ctaPrimary: "Create Free Event →",
       ctaGhost: "See a live demo",
-      socialProof: [
-        "✦ 10,000+ events",
-        "✦ No app download needed",
-        "✦ Trusted by Indian families",
-      ],
+      socialProof: ["✦ No app download needed"],
     },
 
     howItWorks: {
@@ -109,7 +122,7 @@ export const landingContent = {
         {
           icon: "Grid2x2" as const,
           title: "One gallery, all memories",
-          body: "Browse, search, download. Yours for a year.",
+          body: "Browse, search and download for as long as your plan's storage period lasts.",
         },
       ],
     },
@@ -118,7 +131,7 @@ export const landingContent = {
       {
         label: "AI-ORGANISED",
         title: "Smart gallery, AI-organized",
-        body: "Our AI automatically groups photos by face, moment, and location — so you never hunt for a specific candid again.",
+        body: "Our AI groups photos by face, so guests can find the photos they appear in without scrolling through everything.",
       },
       {
         label: "SHARE BACK",
@@ -131,36 +144,6 @@ export const landingContent = {
         body: "Chunked multipart uploads work even on crowded venue Wi-Fi. Every photo makes it through.",
       },
     ],
-
-    testimonials: {
-      sectionLabel: "FAMILIES ACROSS INDIA TRUST Yaadein",
-      items: [
-        {
-          quote:
-            "We had 600 guests at our daughter's wedding. Yaadein collected over 4,000 photos without any fuss. Best decision we made.",
-          name: "Rekha Nair",
-          city: "Kochi",
-          role: "Mother of the bride",
-          rating: 5,
-        },
-        {
-          quote:
-            "My clients now expect Yaadein at every event. The QR code on the table is a game changer — guests love it.",
-          name: "Arjun Sharma",
-          city: "Delhi",
-          role: "Wedding Photographer",
-          rating: 5,
-        },
-        {
-          quote:
-            "Even my naani figured it out! She just scanned and uploaded directly from her phone. Zero confusion.",
-          name: "Priya Menon",
-          city: "Bengaluru",
-          role: "Bride",
-          rating: 5,
-        },
-      ],
-    },
   },
 
   footer: {
@@ -168,13 +151,26 @@ export const landingContent = {
     blurb:
       "Beautiful digital invitations for weddings and birthdays. Pick a template, add your details, share one link.",
     tagline: "Digital invitations for Indian celebrations",
+    // Used instead of blurb and tagline when the QR launch flag is on.
+    blurbWithQr:
+      "Beautiful digital invitations for weddings and birthdays, and QR photo sharing for every guest's memories.",
+    taglineWithQr: "Invitations and photo sharing for Indian celebrations",
+    // Added as a column only when the QR launch flag is on.
+    qrColumn: {
+      heading: "QR Share",
+      links: [
+        { label: "QR Share", href: "/qrshare" },
+        { label: "Pricing", href: "/pricing" },
+        { label: "Create an event", href: "/dashboard/create-event" },
+      ],
+    },
     columns: [
       {
         heading: "Invitations",
         links: [
           { label: "Browse Invitations", href: "/invites" },
           { label: "How it works", href: "/#how-it-works" },
-          { label: "Pricing", href: "/invites#pricing" },
+          { label: "Pricing", href: "/pricing" },
         ],
       },
       {

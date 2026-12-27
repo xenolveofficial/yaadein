@@ -33,6 +33,7 @@ export function BordeauxLaceRomance({
   mode = "live",
   viewportMode,
   revealOverride,
+  playReveal,
   onRsvpSubmit,
 }: TemplateProps) {
   const story = resolveStory(data, "wedding-bordeaux-lace");
@@ -214,7 +215,7 @@ export function BordeauxLaceRomance({
       eyebrow={data.eyebrow || "YOU ARE CORDIALLY INVITED"}
       displayDate={data.displayDate || "NOVEMBER 13, 2027"}
       displayTime={data.displayTime || "FLORENCE, ITALY"}
-      autoSkipInEdit={mode === "edit" || mode === "preview"}
+      autoSkipInEdit={(mode === "edit" || mode === "preview") && !playReveal}
     >
       <div className="relative min-h-screen w-full bg-[#3D1719] font-sans-montserrat antialiased text-[#FAF6EE] selection:bg-[#592528] selection:text-[#FAF6EE] overflow-x-hidden">
         {/* Custom Keyframe Animations */}

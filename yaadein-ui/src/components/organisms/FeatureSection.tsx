@@ -108,7 +108,7 @@ export function FeatureSection({ className }: FeatureSectionProps) {
               className="w-full h-full object-cover"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex items-end justify-center pb-2">
-              <span className="text-xs text-white font-body">Yaadein.app/priya-wedding-2024</span>
+              <span className="text-xs text-white font-body">yaadein.online/e/priya-wedding-2024</span>
             </div>
           </div>
         </div>

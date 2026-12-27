@@ -3,6 +3,9 @@
 import * as React from "react";
 import { Check, X, ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "@/lib/utils";
+// NOTE: Not mounted anywhere (removed from /pricing in phase 2, Q2). Kept for future use.
+// Its numbers (90/180/365 days, "Lifetime", 24/7 manager) do not match
+// Yaadein-api/src/core/plans.py or plans.content.ts. Rewrite the data before mounting it again.
 
 interface FeatureRow {
   name: string;
@@ -44,7 +47,6 @@ const FEATURE_DATA: FeatureCategory[] = [
     color: "text-success bg-success-subtle",
     rows: [
       { name: "Active Retention", starter: "90 Days", basic: "180 Days", premium: "365 Days", elite: "Lifetime" },
-      { name: "Forever Archive Option", starter: false, basic: false, premium: "Add-on Available", elite: "Included" },
       { name: "Support Level", starter: "Self-serve", basic: "Email (24h)", premium: "Priority (1h)", elite: "24/7 Dedicated Manager" },
     ]
   }

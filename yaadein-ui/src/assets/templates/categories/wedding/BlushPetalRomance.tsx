@@ -34,6 +34,7 @@ export function BlushPetalRomance({
   mode = "live",
   viewportMode,
   revealOverride,
+  playReveal,
   onRsvpSubmit,
 }: TemplateProps) {
   const story = resolveStory(data, "wedding-blush-petals");
@@ -164,7 +165,7 @@ export function BlushPetalRomance({
       eyebrow={data.eyebrow || "YOU ARE CORDIALLY INVITED"}
       displayDate={data.displayDate}
       displayTime={data.displayTime}
-      autoSkipInEdit={mode === "edit" || mode === "preview"}
+      autoSkipInEdit={(mode === "edit" || mode === "preview") && !playReveal}
     >
       <div className="relative min-h-screen w-full bg-[#FDF7F5] font-sans-montserrat antialiased text-[#3E2225] selection:bg-[#6B363E] selection:text-white overflow-x-hidden">
         {/* Keyframe animations for ambient breathing petals and champagne sparkles */}

@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import dynamic from "next/dynamic"
-import { Monitor, Smartphone } from "lucide-react"
+import { Monitor, RotateCcw, Smartphone } from "lucide-react"
 import { Spinner } from "@/components/atoms/Spinner"
 import { cn } from "@/lib/utils"
 import type { InviteData } from "@/assets/templates/core/types"
@@ -39,6 +39,8 @@ const VIEWPORT_OPTIONS = [
 
 export function InvitePreviewClient({ templateId, data, className }: InvitePreviewClientProps) {
   const [viewport, setViewport] = React.useState<Viewport>("mobile")
+  // Bumping this remounts the template, which plays the opening reveal again.
+  const [replayCount, setReplayCount] = React.useState(0)
 
   return (
     <div className={cn("flex flex-col items-center gap-6", className)}>
@@ -67,6 +69,14 @@ export function InvitePreviewClient({ templateId, data, className }: InvitePrevi
             </button>
           )
         })}
+        <button
+          type="button"
+          onClick={() => setReplayCount((n) => n + 1)}
+          className="inline-flex h-9 items-center gap-2 rounded-card px-3 font-body text-sm font-bold text-brand-primary transition-colors duration-150 hover:bg-brand-primary-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-primary"
+        >
+          <RotateCcw className="h-4 w-4" aria-hidden="true" />
+          Replay reveal
+        </button>
       </div>
 
       {/* transform + contain create a containing block for the template's fixed overlays (same as TemplateStudio) */}
@@ -81,10 +91,11 @@ export function InvitePreviewClient({ templateId, data, className }: InvitePrevi
       >
         <div className="h-full w-full overflow-y-auto">
           <DynamicTemplateRenderer
-            key={templateId}
+            key={`${templateId}-${replayCount}`}
             templateId={templateId}
             data={data}
             mode="preview"
+            playReveal
             viewportMode={viewport}
           />
         </div>

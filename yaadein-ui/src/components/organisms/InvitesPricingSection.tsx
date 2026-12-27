@@ -7,10 +7,12 @@ import { invitesContent } from "@/content/invites.content"
 import { landingContent } from "@/content/landing.content"
 
 export interface InvitesPricingSectionProps {
+  /** Anchor id. Defaults to "pricing" (used by /invites#pricing). */
+  id?: string
   className?: string
 }
 
-export function InvitesPricingSection({ className }: InvitesPricingSectionProps) {
+export function InvitesPricingSection({ id = "pricing", className }: InvitesPricingSectionProps) {
   const {
     sectionLabel,
     heading,
@@ -24,7 +26,7 @@ export function InvitesPricingSection({ className }: InvitesPricingSectionProps)
   const { steps } = landingContent.howItWorks
 
   return (
-    <section id="pricing" className={cn("scroll-mt-20 bg-surface-secondary py-16 lg:py-24", className)}>
+    <section id={id} className={cn("scroll-mt-20 bg-surface-secondary py-16 lg:py-24", className)}>
       <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col items-center mb-10 text-center">
           <SectionLabel text={sectionLabel} />

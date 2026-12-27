@@ -124,5 +124,22 @@ export const PHOTOGRAPHER_PLANS: PlanContent[] = [
   },
 ];
 
+// FAQ for the QR Share pricing section. Every statement here must match
+// Yaadein-api/src/core/plans.py and the behaviour of the API.
+export const QR_PRICING_FAQ = [
+  {
+    value: "expire",
+    question: "What happens when my event expires?",
+    answer:
+      "Your gallery stays active for the storage period of your plan: 30 days on Basic and 90 days on Pro. After that the gallery is deactivated and guests can no longer view, upload or download photos, so download your photos before the period ends.",
+  },
+  {
+    value: "safety",
+    question: "How is face search handled?",
+    answer:
+      "Face search is optional and needs explicit consent from each guest. Face data is used only to find that guest's photos inside the event. We do not sell or share personal data.",
+  },
+] as const;
+
 // Point plansContent to HOST_PLANS for backward compatibility with Create Event Wizard
 export const plansContent = HOST_PLANS;

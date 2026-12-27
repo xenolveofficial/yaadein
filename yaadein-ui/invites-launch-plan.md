@@ -1,6 +1,6 @@
 # Yaadein Invites Launch: Home Page and Site Structure Plan
 
-Last updated: 2026-12-25. Status legend: `[ ] pending`, `[-] in progress`, `[x] done`.
+Last updated: 2026-12-26 (phase 2 planned in section 2b). Status legend: `[ ] pending`, `[-] in progress`, `[x] done`.
 
 ## 1. Overview
 
@@ -21,7 +21,7 @@ Last updated: 2026-12-25. Status legend: `[ ] pending`, `[-] in progress`, `[x] 
 
 ### Out of scope
 
-- The `/qrshare` landing page and QR pricing changes (phase 2).
+- The `/qrshare` landing page and QR pricing changes. These are planned in section 2b (phase 2, tasks Q0 to Q9) and are not part of H1 to H7.
 - A waitlist backend.
 - Any change to the QR product routes and components.
 - Subdomain invites (`name.yaadein.online`).
@@ -194,12 +194,188 @@ Each sub-task is independent and reviewable on its own.
 
 ---
 
+## 2b. Phase 2 sub-tasks: QR Share launch (planned 2026-12-25)
+
+**Goal of phase 2:** QR Share goes from a "Coming soon" card to a full second product that sits next to Invites. After this phase the site has two products, a combined pricing page, one dashboard for both, and light cross-selling between them. QR Share's own code (`/e/*`, `/dashboard/create-event`, payments, uploads) already works and is not rebuilt.
+
+### Phase 2 decisions (confirmed with the user, 2026-12-25)
+
+| Topic | Decision |
+|---|---|
+| QR landing | `/qrshare` is the QR marketing landing, built from the saved QR sections and `landingContent.qrShare` copy. |
+| QR pricing | The QR plans move to `/qrshare#pricing`. |
+| `/pricing` | Becomes a combined page with two sections: Invites (flat ₹1499) and QR Share plans. The navbar "Pricing" link points to `/pricing`. |
+| Dashboard | One dashboard with two sidebar sections, "Invitations" and "Events" (QR). The dashboard home shows both. Existing `/dashboard/*` URLs stay the same. |
+| Cross-sell | Light. The home page QR card becomes a full second product section. The invite editor prompts "Add a photo gallery to your invitation". A QR event page prompts "Create an invitation for this event". No bundled pricing. |
+| Launch gate | **Decided 2026-12-26 (user): a feature flag.** `NEXT_PUBLIC_QRSHARE_LIVE`, same pattern as the Customize flag in `src/lib/featureFlags.ts`. Unlike Customize it is **off by default**: only the exact string `true` shows the full QR product. It is a build-time `NEXT_PUBLIC_*` value, so changing it needs a rebuild. See Q0. |
+| `/demo` | **Decided 2026-12-26 (user): build a demo page.** See Q9. |
+| Billing | **Confirmed 2026-12-26 (user):** the billing page must list invitation payments. It currently cannot, see Q4. |
+
+### What exists today for QR (verified in code, 2026-12-25)
+
+- The unmounted sections `HeroSection`, `HowItWorksSection`, `FeatureSection` and `TestimonialsSection` still read `landingContent.qrShare.*`. They compile (the H6 build passed).
+- [`src/app/pricing/page.tsx`](src/app/pricing/page.tsx) is a static QR-only page: `PricingTabs` (`HOST_PLANS` and `PHOTOGRAPHER_PLANS` from [`plans.content.ts`](src/content/plans.content.ts)), `FeatureComparison`, a Forever Archive add-on card, and a three-question FAQ.
+- The API plans in `Yaadein-api/src/core/plans.py` are starter and free (₹0), basic (₹599, 30 days storage), premium (₹999, 90 days) and elite (365 days, price not set).
+- The dashboard is QR-only. `DashboardSidebar` has a flat list (My Events, Create Event, Settings, Billing), `DashboardBottomNav` has four items (Events, Create, Billing, Settings), and `dashboard/page.tsx` lists events only.
+- The home page imports `QrShareCardSection` (the "Coming soon" card) and `NEXT_PUBLIC_WHATSAPP_NUMBER`.
+
+**Problems found in existing QR code that phase 2 must fix:**
+1. `pricing/page.tsx` links the add-on button to `/create?plan=premium&archive=true`. There is no `/create` route (the build route list shows none), so this link is a 404.
+2. `HeroSection.tsx` has `href="dashboard/create-event"` (relative) and a `/demo` link with no page.
+3. The pricing FAQ says retention is "90, 180, or 365 days", but `plans.py` has 30, 90 and 365 days. One of them is wrong. Check which before the text goes live again.
+4. **The "Forever Archive" add-on has no code behind it.** A search of the API source for "forever" and "archive" finds only the ZIP-download worker. The `/pricing` card sells it at ₹999/year and says photos move to cold storage. If it is not built, it must not be sold on a public page. This is added to Q6.
+5. **`/dashboard/billing` cannot show invitation payments today.** It queries Supabase directly (`payments` with `events ( name )`, filtered by `user_id`), labels rows from `payment.plan` through a fixed list (`basic`, `starter`, `premium`, `elite`, `pro`) and shows "Unnamed Event" when there is no event. An invitation payment has `invitation_id` and no `event_id`, so it would show as "Unnamed Event" with a blank plan. It also depends on the existing RLS policy that lets a user read their own payment rows.
+6. **The wizard reads only one query parameter.** `CreateEventWizard.tsx` reads `eventId` and nothing else, so `plan` and `archive` params have no effect today.
+
+### Q0. QR launch flag
+- **Intent:** Let Q1 to Q5 be merged and deployed while QR Share stays hidden, then switch it on with one setting.
+- **Expected outcomes:**
+  - `src/lib/featureFlags.ts` gets `isQrShareLive()`, true only when `NEXT_PUBLIC_QRSHARE_LIVE` is exactly `true` after trimming. Documented in `.env.example`.
+  - **When the flag is off** (the default): the home page keeps the "Coming soon" card and notify-me button; the navbar and footer show no QR links; `/pricing` shows the Invites section and a short "QR Share is coming soon" note instead of the QR plans (so the old QR-only page is not shown); `/qrshare` and `/demo` call `notFound()` (or redirect to `/`); the dashboard sidebar hides the "Events (QR)" section only for users who have no events.
+  - **When the flag is on:** everything in Q1 to Q5 is visible.
+  - **Never gated by the flag:** `/e/[slug]`, `/e/[slug]/gallery`, `/dashboard/event/*`, `/dashboard/create-event`, and existing events. People who already hold printed QR codes must keep working in both states.
+  - One helper decides, so no component reads the env var directly.
+- **Todo:**
+  1. Add the helper and its unit test (same style as the Customize flag test, if one exists).
+  2. Apply it in each place listed above as Q1 to Q5 are built, and not before.
+- **Relevant context:** `src/lib/featureFlags.ts`, `.env.example`.
+- **Status:** [x] done (2026-12-26). `isQrShareLive()` is in `src/lib/featureFlags.ts` (true only for the exact string `true` after trim), with `src/lib/featureFlags.test.ts` (it also covers the Customize flag). `NEXT_PUBLIC_QRSHARE_LIVE` is documented in `.env.example`.
+  - Where it is applied: `/qrshare` and `/demo` call `notFound()` when off; `/pricing` shows the Invites section plus a "QR Share is coming soon" note when off; the home page, navbar and footer show QR content only when on. `/e/*`, `/dashboard/event/*` and `/dashboard/create-event` are not touched.
+  - **Not done from the Q0 outcomes:** "the dashboard sidebar hides the Events (QR) section only for users who have no events". That belongs to Q4 (unified dashboard), which is blocked, so it is still open.
+  - `/pricing` is `force-static`, so the flag is read at build time like every other `NEXT_PUBLIC_*` value.
+
+### Q1. `/qrshare` landing page and shared QR pricing section
+- **Intent:** Give QR Share its own front door, and make the QR pricing reusable so `/qrshare#pricing` and `/pricing` show the same plans.
+- **Expected outcomes:**
+  - `src/app/qrshare/page.tsx` (server component, own metadata about QR photo sharing) mounts `Navbar`, the QR `HeroSection`, `HowItWorksSection`, `FeatureSection`, a QR pricing section with `id="pricing"`, an FAQ, and `Footer`. **No testimonials section** (decided 2026-12-26, see Q6): `TestimonialsSection` is not mounted.
+  - A new `QrPricingSection` organism extracted from `pricing/page.tsx` (tabs, comparison table, FAQ, and no Forever Archive card). Both `/qrshare` and `/pricing` use it, so plans and prices live in one place (`plans.content.ts`).
+  - The hero CTA is an absolute path (`/dashboard/create-event`), and the `/demo` CTA points at the new demo page from Q9.
+  - **The Forever Archive card is removed** (decided 2026-12-26, user). It is not carried into `QrPricingSection`, and `/pricing` no longer shows it. This also removes the dead `/create?plan=premium&archive=true` link (problem 1). If the add-on is built later, it comes back as a new task, and the wizard would then need to read `plan` and `archive` (problem 6).
+  - The page is only reachable when the QR flag is on (Q0).
+- **Todo:**
+  1. Extract `QrPricingSection` and its FAQ without changing the visuals.
+  2. Fix the hero links, and the retention wording after Q6 (point 3 above).
+  3. Create the route and metadata.
+  4. Leave the Forever Archive card out when extracting `QrPricingSection`. Also remove it from the plan comparison or FAQ text if either mentions it (grep for "archive" and "Forever" in `src/app/pricing/page.tsx`, `FeatureComparison.tsx` and `plans.content.ts`).
+- **Relevant context:** `src/app/pricing/page.tsx`, `src/components/organisms/PricingTabs.tsx`, `FeatureComparison.tsx`, `HeroSection.tsx`, `src/content/plans.content.ts`, `landing.content.ts` (`qrShare` key).
+- **Status:** [x] done (2026-12-26). `/qrshare` (`src/app/qrshare/page.tsx`, `notFound()` when the flag is off) shows `HeroSection`, `HowItWorksSection`, `FeatureSection` and the new `QrPricingSection` (plans from `PricingTabs`, FAQ from `QR_PRICING_FAQ`, a "Create an event" button). Also fixed the relative `dashboard/create-event` link in `HeroSection`. The hero "See a live demo" link goes to `/demo` (Q9).
+
+### Q2. Combined `/pricing` page
+- **Intent:** One place that explains what each product costs.
+- **Expected outcomes:** `/pricing` has two sections with in-page anchors. "Invitations" shows the flat ₹1499 (read from `landingContent.pricing`, never a second copy of the price), what is included, and the 180-days-after-the-event rule, with a CTA to `/invites`. "QR Share" renders `QrPricingSection`, with a CTA into the event wizard. Page title and description cover both products. The navbar "Pricing" link points to `/pricing`, and `/invites#pricing` stays as the in-context invite pricing.
+- **Todo:**
+  1. Rework `pricing/page.tsx` to use an invites block plus `QrPricingSection`.
+  2. Point the navbar "Pricing" link and the footer "Pricing" link to `/pricing` (they now point to `/invites#pricing`).
+  3. Make the FAQ cover both products, or split it per section.
+- **Relevant context:** `src/app/pricing/page.tsx`, `src/components/organisms/InvitesPricingSection.tsx` (can be reused for the invites block), `landing.content.ts` (`nav.links`, `footer.columns`).
+- **Status:** [x] done (2026-12-26). `/pricing` is now Invitations (`InvitesPricingSection`, which got an optional `id` prop) plus QR Share (`QrPricingSection`) when the flag is on; when it is off, QR Share is a "coming soon" note. The old page (Forever Archive card, FAQ) is gone, and `FeatureComparison` is no longer mounted (file kept on purpose, see Q6). Navbar and footer "Pricing" links now point to `/pricing`.
+
+### Q3. Home page, navbar and footer: QR becomes a full product
+- **Intent:** Stop calling QR "Coming soon" once it launches, and give both products equal footing.
+- **Expected outcomes:**
+  - `QrShareCardSection` is replaced by a full QR section (heading, three short benefits from `qrShare.howItWorks`/`features`, a CTA to `/qrshare`, and a secondary link "Create a free event"). The "Coming soon" badge, the notify-me button and `qrCard` copy are removed, and `NEXT_PUBLIC_WHATSAPP_NUMBER` is removed from `.env.example` if nothing else uses it.
+  - Navbar links: How it works, Templates, QR Share (`/qrshare`), Pricing (`/pricing`). The CTA can stay "Browse Invitations →". Mobile menu matches.
+  - Footer: a "QR Share" column (QR Share, Pricing, Create an event) and `blurb` and `tagline` that mention both products.
+  - The home page hero and metadata stay invites-led. Only the second section changes, unless the user decides to re-balance them. The naming is settled (open item 13).
+- **Todo:**
+  1. Build `QrShareSection` (new) and delete `QrShareCardSection` and `qrCard` copy.
+  2. Update `landingContent.nav`, `landingContent.footer`, and the footer brand blurb.
+  3. Gate it with `isQrShareLive()` (Q0): flag off keeps the "Coming soon" card, and the notify-me button and `NEXT_PUBLIC_WHATSAPP_NUMBER` stay in use. Remove `qrCard` copy and the env var only in the follow-up cleanup after the flag has been on in production.
+- **Relevant context:** `src/app/page.tsx`, `src/components/organisms/QrShareCardSection.tsx`, `Navbar.tsx`, `Footer.tsx`, `landing.content.ts`.
+- **Status:** [x] done (2026-12-26). Home page shows `QrShareSection` (new) instead of `QrShareCardSection` when the flag is on. Navbar adds "QR Share" before "Pricing"; footer adds a QR Share column and the combined blurb/tagline. All copy is in `landing.content.ts` (`nav.qrLink`, `qrSection`, `footer.*WithQr`, `footer.qrColumn`).
+
+### Q4. Unified dashboard
+- **Intent:** One account, one dashboard, two products.
+- **Expected outcomes:**
+  - `DashboardSidebar` groups its links under two headings. "Invitations": My invitations (`/dashboard/invitations`), Browse templates (`/invites`). "Events (QR)": My events (`/dashboard`), Create event (`/dashboard/create-event`). Settings and Billing stay below. The URLs of existing routes do not change.
+  - `DashboardBottomNav` (mobile, four slots today) still fits: for example Home, Invitations, Events, Billing, with Settings in a menu. Decide in implementation.
+  - `/dashboard` shows both: a summary block for invitations (latest few, status, link, expiry) and the existing event grid, each with its own empty state and create button. The page title and description are no longer "My Events" only.
+  - **Billing lists invitation payments as well as event payments** (confirmed 2026-12-26). `dashboard/billing/page.tsx` already queries Supabase directly, so the change is small: select `invitation_id` and `invitations ( slug, template_id )` along with `events ( name )`; show the invitation's name (for example "Invitation: <slug>") when `invitation_id` is set, "Unnamed Event" only when neither exists; add an `invitation` entry to `PLAN_LABELS` and show "Invitation" instead of "<plan> Plan"; update the page copy ("across all events" becomes "across invitations and events") and the empty state text. For this to work, `digital-invitations-plan.md` B5 must write `plan = "invitation"` on invitation payments, and the new `invitations` table needs an RLS policy that lets the owner read the row used in the join (B2 enables RLS, and the policy must allow owner reads).
+  - A deleted invitation (180-day expiry) sets `Payment.invitation_id` to NULL, so its payment row must still render. Show "Invitation (expired)" when `plan = "invitation"` and `invitation_id` is null.
+- **Todo:**
+  1. Update `dashboard/billing/page.tsx` as above, with a test or a manual check for four rows: event payment, live invitation payment, expired invitation payment, and a failed payment.
+  2. Update the sidebar, bottom nav and `dashboard/page.tsx`.
+  3. Reuse the C3 invitation list component for the summary block, instead of building a second one.
+- **Relevant context:** `src/components/organisms/DashboardSidebar.tsx`, `DashboardBottomNav.tsx`, `src/app/dashboard/page.tsx`, `src/app/dashboard/billing`, `digital-invitations-plan.md` C3.
+- **Status:** [ ] pending (depends on `digital-invitations-plan.md` C3 and C1, because it needs the invitations list service)
+
+### Q5. Cross-sell prompts
+- **Intent:** Connect the two products where the user already is, without bundling prices.
+- **Expected outcomes:**
+  - **In the invite editor** (`digital-invitations-plan.md` C4, gallery-event dropdown): when the user has an active event, the dropdown works as planned. When they have none, show "Add a photo gallery to your invitation" with a link to `/dashboard/create-event`. After creating the event the user returns to the invitation, which needs a safe `returnTo` (same-origin paths only).
+  - **On a QR event page** (`/dashboard/event/[id]`): a card "Create an invitation for this event" that links to `/invites?event=<eventId>`. The event id is carried through the template preview into `/dashboard/invitations/new?template=<id>&event=<eventId>`, and the draft is created with that `event_id`. The server still checks that the user owns the event and that it is `active` (B4 rule).
+  - No new pricing. Each product is paid for separately.
+- **Todo:**
+  1. Add the `returnTo` handling (and fix the known `next` gaps: the middleware drops the query string, and `/login` does not read `next`).
+  2. Add the editor prompt and the event page card.
+  3. Pass `event` through `/invites/[templateId]` and the draft-creation route.
+- **Relevant context:** `src/app/dashboard/event/[id]/page.tsx`, `src/app/invites/[templateId]/page.tsx`, `src/middleware.ts`, `src/app/login/page.tsx`, `digital-invitations-plan.md` B4 and C2 to C4.
+- **Status:** [ ] pending (depends on `digital-invitations-plan.md` C4 and Q4)
+
+### Q6. QR content accuracy review
+- **Intent:** Do not put unverified claims back on a public page.
+- **Decisions (2026-12-26, user):**
+  - **Testimonials: the three testimonials are not real, so they go. The section is left blank.** `TestimonialsSection` is not mounted on `/qrshare` or anywhere else. The three fabricated quotes (Rekha Nair, Arjun Sharma, Priya Menon) are deleted from `landingContent.qrShare.testimonials`, so they cannot be put back on a page by accident.
+  - **Forever Archive: remove the card** (see Q1).
+- **Expected outcomes:**
+  - `qrShare.testimonials.items` is removed together with its key, and `TestimonialsSection.tsx` is deleted. Verified 2026-12-26: the only references to `TestimonialsSection` and `testimonials` in `src` are the component itself and `landing.content.ts` (its own comment on line 80 also names it), and `page.tsx` no longer imports it, so nothing else breaks. Update that comment too.
+  - **"10,000+ events" is removed from the QR hero's `socialProof`.** The user has not confirmed it, and the testimonial decision shows no proof of customers is on record. I also recommend removing "Trusted by Indian families" for the same reason. Keep "No app download needed", which the product backs up. **Confirm this with the user**: it was inferred from the testimonial answer, not stated.
+  - The retention wording (problem 3) matches `plans.py`. Any plan name or price shown on `/qrshare` and `/pricing` matches `plans.content.ts` and the API.
+- **Todo:**
+  1. Delete the testimonial quotes (and the component, if recommended above is accepted) and the two unverified social-proof lines.
+  2. Compare the FAQ and the plan cards against `plans.py` and fix whichever is wrong (retention 30/90/365 versus "90, 180, or 365").
+- **Relevant context:** `landing.content.ts` (`qrShare.hero.socialProof`, `qrShare.testimonials`), `src/components/organisms/TestimonialsSection.tsx`, `src/app/pricing/page.tsx` (FAQ), `Yaadein-api/src/core/plans.py`.
+- **Status:** [x] done (2026-12-26).
+  - Deleted `TestimonialsSection.tsx` and the whole `qrShare.testimonials` key from `landing.content.ts` (the three fabricated quotes are gone). Updated the comment above `qrShare`. `TestimonialCard.tsx` (molecule) is now unused but was left in place.
+  - `qrShare.hero.socialProof` is now only "✦ No app download needed". Dropping "10,000+ events" and "Trusted by Indian families" was confirmed by the user (2026-12-26).
+  - Other unverified claims removed from the QR copy: "yours forever" (hero subheading, now "organized and ready to download"), "Yours for a year" (how-it-works step 3, now "as long as your plan's storage period lasts"), and "by face, moment, and location" (feature 1, now "by face", since only face search exists in the API). The mock WhatsApp link in `FeatureSection` said `Yaadein.app/...`; it now says `yaadein.online/e/priya-wedding-2024`.
+  - Retention wording: the old FAQ said "90, 180, or 365 days" and offered a 30-day grace-period backup. `plans.py` has 30 days (basic) and 90 days (premium), and no grace-period or backup code was found by grep. The new FAQ (`QR_PRICING_FAQ` in `plans.content.ts`) says 30 and 90 days, and has no backup, grace-period, proration or DPDP claims. Dropping the upgrade-with-proration, backup/grace-period and Forever Archive FAQ claims was confirmed by the user (2026-12-26).
+  - **Known leftover:** `FeatureComparison.tsx` (Starter/Basic/Premium/Elite table, 90/180/365 days, "Lifetime", 24/7 manager) does not match `plans.py` or `plans.content.ts`. It is no longer mounted anywhere, so it is not shown. **Decision (user, 2026-12-26): keep the file for future use.** A note at the top of the file says so. Do not mount it again without rewriting its data. I removed only its "Forever Archive Option" row.
+
+### Q9. `/demo` page
+- **Intent:** Let a visitor see what a QR gallery looks like without creating an event, so the "See a live demo" button on the QR hero works.
+- **Decision (2026-12-26, user):** build a demo page, as a **static demo**. No seeded real event.
+- **Approach: a static, self-contained demo with sample data, no API and no database.**
+  - Why: a demo backed by a real event would need a seeded event, a maintained slug, stored sample photos and a way to stop strangers uploading junk into it. A static demo avoids all of that, cannot be vandalised, and works even when the API is down.
+  - What it shows: the guest upload screen and the gallery with sample photos. `GalleryScreen` takes an `Event` prop but fetches its list through `mediaService.getGallery` and React Query, and the upload screen posts to the API, so they cannot be reused unchanged against fake data. Preferred approach: build the demo from the presentational parts if they can be separated cheaply; if not, build a small `DemoGallery` and `DemoUpload` (grid, album chips, a disabled upload button with a "Create your own event" prompt). Decide after reading `GalleryScreen` and `GuestUploadScreen` in full.
+  - Sample photos: stock images (the QR hero already uses Unsplash URLs). Use a small fixed set, and keep them out of any real event.
+  - Clear labelling: a banner "This is a demo. Photos are samples." and a CTA to `/dashboard/create-event` and `/qrshare`.
+  - Not indexed: `robots: { index: false }`.
+- **Expected outcomes:** `src/app/demo/page.tsx` exists, renders without any network call, and is gated by the QR flag (Q0). The QR hero's ghost CTA links to it.
+- **Todo:**
+  1. Read `GalleryScreen.tsx` and `GuestUploadScreen.tsx` and decide reuse versus a small separate demo component.
+  2. Add sample data (a content file, same convention as `landing.content.ts`).
+  3. Build the page, banner and CTAs.
+- **Relevant context:** `src/components/organisms/GalleryScreen.tsx`, `GuestUploadScreen.tsx`, `src/app/e/[slug]/gallery/page.tsx`, `HeroSection.tsx` (line 73 links to `/demo`).
+- **Status:** [x] done (2026-12-26). `/demo` (`src/app/demo/page.tsx`, `notFound()` when the flag is off, `noindex`) shows a banner, `DemoGallery` (client component using `AlbumChip` and `PhotoThumbnail`, sample data from `src/content/demo.content.ts`), a disabled upload prompt and links to create an event and `/qrshare`. It does not use `GalleryScreen`, because that fetches from the API. Sample images are hot-linked from Unsplash, as `FeatureSection` already does.
+
+### Q7. Launch checklist (operational, no code)
+- **Intent:** Tell the people who asked to be notified, and avoid breaking existing QR users.
+- **Expected outcomes:** Everyone who used the notify-me button is messaged from the WhatsApp inbox (see open item 11 for the recommendation). Existing printed QR codes at `/e/<slug>` still work (they are not touched by any task here). `NEXT_PUBLIC_QRSHARE_LIVE=true` is set in production and the site is rebuilt. The WhatsApp number env var is removed after the flag has been on for a while (Q3).
+- **Status:** [ ] pending
+
+### Q8. Phase 2 verification
+- **Intent:** Confirm that both products work together.
+- **Expected outcomes:** Run `pnpm.cmd test`, `pnpm.cmd exec tsc --noEmit`, `pnpm.cmd exec eslint src` and `pnpm.cmd build` once, after Q0 to Q6 and Q9 are done (same policy as H6). Note that eslint already reports 3 errors in template files that are not part of this work, so compare the result against that baseline. Check by hand **with the QR flag off and again with it on**: `/`, `/qrshare` (404 when off), `/demo`, `/pricing` (both sections and anchors), `/invites`, navbar and footer on desktop and mobile, the dashboard sidebar and bottom nav, `/dashboard/billing` with an event payment and an invitation payment, a QR event page prompt, the invite editor prompt, and `/e/<existing-slug>` plus the gallery (these must work in both states).
+- **Status:** [x] done (2026-12-26). Automated: `tsc --noEmit` clean; `pnpm test` 15 files, 124 tests passed; `eslint src` 3 errors (the known baseline) and 56 warnings, none in the new files; `pnpm build` compiled and generated 43 pages. The user then ran the browser checks and the build, and reported everything worked. Q4 and Q5 are still blocked on `digital-invitations-plan.md` (C1 to C4, B2, B5), so Q8 will need a short re-check for the dashboard and cross-sell parts once they are built.
+
+### Heavy tasks in phase 2 (flagged for the user)
+- **Q4 (unified dashboard):** touches shared layout components used by every dashboard page, and depends on the invitations list and payments data. Highest risk of regressions in the existing QR flow. The billing change is small on its own, but it depends on B2 (RLS) and B5 (`plan = "invitation"`) in the other plan.
+- **Q9 (`/demo`):** medium. The gallery and upload screens fetch from the API, so the demo may need its own presentational components. Read both screens before committing to reuse.
+- **Q1 (`/qrshare` and `QrPricingSection`):** the extraction from `pricing/page.tsx` must not change the QR pricing page's look or behaviour.
+- **Q5 (cross-sell):** crosses the invite editor, the QR event page, the preview route and login. It also needs the `next`/`returnTo` fix, which is shared infrastructure.
+
+---
+
 ## 3. Order of work
 
 1. H1, H2, H3, H4, H5, H6: front door, preview-only. This can ship independently.
 2. `digital-invitations-plan.md` Parts A to D, in the order given in its section 3.
-3. H7: enable "Customize".
-4. Phase 2: `/qrshare` landing, using the saved QR sections and QR copy. Revisit `/pricing`.
+3. H7: confirm "Customize" works end to end.
+4. Phase 2 (QR Share launch), after the invite flow is live:
+   1. Q0 (the flag) first, then Q6 (remove the fake testimonials and unverified claims), then Q1 (`/qrshare` and `QrPricingSection`), Q9 (`/demo`), Q2 (combined `/pricing`), and Q3 (home, navbar and footer). Q0 to Q3 and Q9 do not depend on the invite backend, so they can be built and deployed earlier with `NEXT_PUBLIC_QRSHARE_LIVE` unset.
+   2. Q4 (unified dashboard), then Q5 (cross-sell). These need `digital-invitations-plan.md` C1 to C4.
+   3. Q7 (notify the waitlist) at launch, and Q8 (verification) before it.
 
 H1 to H6 only touch the UI. They do not depend on the backend work in Part B.
 
@@ -210,5 +386,17 @@ H1 to H6 only touch the UI. They do not depend on the backend work in Part B.
 3. **Feature flag (decided 2026-12-25):** `NEXT_PUBLIC_INVITES_CUSTOMIZE_ENABLED`, on by default, only `false` disables it. It is set in the environment (`.env.local` or deployment), and being a build-time `NEXT_PUBLIC_*` value it needs a rebuild to change. Open: decide whether production should set it to `false` until Part C ships, since the enabled button currently leads to a 404.
 4. **Home page imagery:** the current hero uses Unsplash wedding photos with a QR phone mockup. The new hero needs its own visual (for example a phone showing an invite template). Decide who supplies it.
 5. **Testimonials and the "10,000+ events" social proof** are QR-specific claims. The new home page drops them. Say if you want any invite-related social proof there instead.
-6. **`/pricing` mismatch:** it will remain QR pricing and is not linked from the new home page, navbar or footer, as decided. Anyone with the old link still sees QR plans.
+6. **`/pricing` mismatch:** it remains QR pricing and is not linked from the new home page, navbar or footer, as decided for phase 1. Anyone with the old link still sees QR plans. Phase 2 task Q2 turns it into a combined page.
 7. **Template count:** `digital-invitations-plan.md` says 22 in one place and 20 in the A1 and D4 steps. The home page copy should use the registry count and not a hard-coded number.
+
+### Phase 2 open items (answered 2026-12-26)
+
+8. **QR launch gate (decided):** a feature flag, `NEXT_PUBLIC_QRSHARE_LIVE`, off by default. See Q0.
+9. **`/demo` (decided 2026-12-26):** a static demo with sample data. See Q9.
+10. **QR claims and testimonials (decided 2026-12-26):** the testimonials are not real, so they are removed and the section is left blank. The Forever Archive card is removed. One inference to confirm: "10,000+ events" and "Trusted by Indian families" are also dropped from the QR hero, because there is no proof of either (Q6).
+11. **Notify-me list (you asked for a suggestion). Recommendation:** do not build a waitlist backend. Treat it as a launch task (Q7):
+    - **Collect now:** put a WhatsApp Business label (for example "QR notify") on each chat that sends "Notify me about QR sharing", and keep a sheet of the numbers, so nothing is lost if the phone changes.
+    - **At launch:** message those people one by one or in small batches from the labelled chats. (Broadcast lists only reach contacts who have saved your number, so ask them to save it first.) Also email every existing user from the Supabase user list. They already have accounts, so they are the most likely QR buyers.
+    - **Escalate only if needed:** if the label grows past a few hundred before launch, add a minimal `POST /api/v1/waitlist` endpoint then. No code now.
+12. **Billing page (confirmed):** invitation payments must show up. The page cannot show them today. The fix is in Q4 and in `digital-invitations-plan.md` B5.
+13. **Naming (confirmed):** sidebar sections "Invitations" and "Events (QR)", and the product name "QR Share" on the site.

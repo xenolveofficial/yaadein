@@ -12,6 +12,7 @@ export function buildThemeData(category: EventCategory, templateId: string): Inv
     ...sample,
     venue: sample.venue ? { ...base.venue, ...sample.venue } : base.venue,
     dressCode: sample.dressCode ? sample.dressCode : base.dressCode,
+    rsvp: sample.rsvp ? { ...base.rsvp, ...sample.rsvp } : base.rsvp,
     closing: sample.closing ? { ...base.closing, ...sample.closing } : base.closing,
   };
 }
