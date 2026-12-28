@@ -337,7 +337,7 @@ export function InvitationEditorForm({
                   >
                     {OPENING_VIDEO_PRESETS.map((vid) => (
                       <option key={vid.id} value={vid.id}>
-                        {vid.label} ({vid.category})
+                        {vid.label} {vid.categories ? `(${vid.categories.join(", ")})` : ""}
                       </option>
                     ))}
                   </select>
@@ -730,9 +730,11 @@ export function InvitationEditorForm({
                         {
                           id: `event-${Date.now()}`,
                           title: "Celebration",
+                          date: p.displayDate || "",
                           time: "7:00 PM",
-                          venue: p.venue.name,
-                          description: "Dinner and festivities",
+                          venueName: p.venue.name || "",
+                          address: p.venue.addressLine1 || "",
+                          mealOrDressNote: "Dinner and festivities",
                         },
                       ],
                     }))
@@ -800,13 +802,13 @@ export function InvitationEditorForm({
                   </div>
                   <input
                     type="text"
-                    value={item.description ?? ""}
+                    value={item.mealOrDressNote ?? ""}
                     onChange={(e) => {
                       const val = e.target.value;
                       update((p) => ({
                         ...p,
                         itinerary: p.itinerary.map((it, i) =>
-                          i === index ? { ...it, description: val || undefined } : it
+                          i === index ? { ...it, mealOrDressNote: val || undefined } : it
                         ),
                       }));
                     }}
@@ -888,7 +890,7 @@ export function InvitationEditorForm({
                 onChange={(e) =>
                   update((p) => ({
                     ...p,
-                    story: { ...p.story!, womenAttire: e.target.value },
+                    story: p.story ? { ...p.story, womenAttire: e.target.value } : undefined,
                   }))
                 }
                 placeholder="e.g. Formal evening gown or festive lehenga"
@@ -905,7 +907,7 @@ export function InvitationEditorForm({
                 onChange={(e) =>
                   update((p) => ({
                     ...p,
-                    story: { ...p.story!, menAttire: e.target.value },
+                    story: p.story ? { ...p.story, menAttire: e.target.value } : undefined,
                   }))
                 }
                 placeholder="e.g. Black tie tuxedo or traditional sherwani"
@@ -922,7 +924,7 @@ export function InvitationEditorForm({
                 onChange={(e) =>
                   update((p) => ({
                     ...p,
-                    story: { ...p.story!, giftNote: e.target.value },
+                    story: p.story ? { ...p.story, giftNote: e.target.value } : undefined,
                   }))
                 }
                 placeholder="e.g. Your presence is our greatest present"

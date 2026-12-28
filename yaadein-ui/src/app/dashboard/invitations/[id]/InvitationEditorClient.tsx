@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import type { Invitation } from "@/types/api/invitations.types";
-import type { EventCategory, InviteData } from "@/assets/templates/core/types";
+import type { EventCategory, InviteData, StoryContent } from "@/assets/templates/core/types";
 import { TEMPLATE_METADATA } from "@/assets/templates/registry/metadata";
 import { buildThemeData } from "@/assets/templates/core/sampleData";
 import { invitationsService } from "@/lib/api/invitations.service";
@@ -271,7 +271,8 @@ export function InvitationEditorClient({
   const handleUploadGalleryPhoto = async (file: File) => {
     try {
       const asset = await invitationsService.uploadAsset(invitation.id, "gallery", file);
-      const currentStory = data.story || {
+      const fallbackStory = buildThemeData(templateMeta.category, invitation.templateId).story;
+      const currentStory: StoryContent = data.story || fallbackStory || {
         scheduleDays: [],
         womenAttire: "",
         menAttire: "",
@@ -280,22 +281,24 @@ export function InvitationEditorClient({
         giftNote: "",
         directGiftDetails: "",
         chapters: {
-          balconyHeading: "",
-          balconyScript: "",
-          heroBlurb: "",
-          scheduleHeading: "",
-          scheduleScript: "",
-          dressCodeHeading: "",
-          dressCodeScript: "",
-          hotelHeading: "",
-          hotelScript: "",
-          galleryHeading: "",
+          countdownEyebrow: "",
+          countdownScript: "",
+          countdownQuote: "",
+          whereScript: "",
+          venueBlurb: "",
           galleryScript: "",
-          faqHeading: "",
+          galleryQuote: "",
+          scheduleScript: "",
+          dressScript: "",
+          dressSubtitle: "",
+          stayScript: "",
+          giftScript: "",
           faqScript: "",
           closingScript: "",
           closingNote: "",
         },
+        galleryAssetIds: [],
+        galleryUrls: [],
       };
 
       const updatedAssetIds = [...(currentStory.galleryAssetIds || []), asset.id];
