@@ -253,7 +253,7 @@ export function InvitationEditorClient({
       await invitationsService.deleteAsset(invitation.id, data.honorees.photoAssetId);
       const updatedData: InviteData = {
         ...data,
-        honorees: { ...p.honorees, photoUrl: undefined, photoAssetId: undefined },
+        honorees: { ...data.honorees, photoUrl: undefined, photoAssetId: undefined },
       };
       setData(updatedData);
       setInvitation((prev) => ({
@@ -457,7 +457,7 @@ export function InvitationEditorClient({
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
             <div className="relative flex-1">
               <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-xs text-text-muted font-mono">
-                yaadein.online/i/
+                {siteConfig.url.replace(/^https?:\/\//, "")}/i/
               </div>
               <input
                 type="text"
@@ -465,7 +465,7 @@ export function InvitationEditorClient({
                 onChange={(e) => handleSlugChange(e.target.value)}
                 onBlur={handleSaveSlug}
                 placeholder="e.g. rahul-weds-priya"
-                className="w-full pl-[135px] pr-8 py-2 rounded-lg border border-border bg-surface-secondary/40 text-text-primary text-xs font-mono font-medium focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                className="w-full pl-[150px] pr-8 py-2 rounded-lg border border-border bg-surface-secondary/40 text-text-primary text-xs font-mono font-medium focus:outline-none focus:ring-2 focus:ring-brand-primary"
               />
               {slugChecking && (
                 <div className="absolute right-3 top-2.5">
