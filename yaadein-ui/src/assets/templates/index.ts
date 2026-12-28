@@ -22,3 +22,7 @@ export type { ScrollRevealOptions } from "./engine/useScrollReveal";
 // Live Interactive Template Studio
 export { TemplateStudio } from "./studio/TemplateStudio";
 export type { TemplateStudioProps } from "./studio/TemplateStudio";
+export { InvitationEditorForm } from "./studio/InvitationEditorForm";
+export type { InvitationEditorFormProps, LinkedEventOption, EditorTab } from "./studio/InvitationEditorForm";
+export { InvitationPreviewPane } from "./studio/InvitationPreviewPane";
+export type { InvitationPreviewPaneProps } from "./studio/InvitationPreviewPane";

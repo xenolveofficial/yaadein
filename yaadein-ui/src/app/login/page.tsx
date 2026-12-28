@@ -21,10 +21,19 @@ const loginSchema = z.object({
 
 type LoginFormData = z.infer<typeof loginSchema>;
 
+function getValidRedirect(search: string): string {
+  const next = new URLSearchParams(search).get("next");
+  if (next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\")) {
+    return next;
+  }
+  return "/dashboard";
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const [isLoading, setIsLoading] = React.useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = React.useState(false);
+  const [nextParam, setNextParam] = React.useState<string | null>(null);
   const supabase = createClient();
 
   const { control, handleSubmit } = useForm<LoginFormData>({
@@ -36,8 +45,14 @@ export default function LoginPage() {
   });
 
   React.useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("error") === "oauth_failed") {
+    const search = window.location.search;
+    const params = new URLSearchParams(search);
+    if (params.get("error") === "oauth_failed") {
       toast.error("Google sign-in failed. Please try again.");
+    }
+    const next = params.get("next");
+    if (next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\")) {
+      setNextParam(next);
     }
   }, []);
 
@@ -53,7 +68,8 @@ export default function LoginPage() {
         toast.error(error.message);
       } else {
         toast.success("Successfully signed in!");
-        router.push("/dashboard");
+        const target = getValidRedirect(window.location.search);
+        router.push(target);
         router.refresh();
       }
     } catch (err) {
@@ -177,7 +193,10 @@ export default function LoginPage() {
 
         <p className="text-center text-sm text-text-secondary">
           Don&apos;t have an account?{" "}
-          <Link href="/signup" className="font-bold text-brand-primary hover:underline">
+          <Link
+            href={nextParam ? `/signup?next=${encodeURIComponent(nextParam)}` : "/signup"}
+            className="font-bold text-brand-primary hover:underline"
+          >
             Sign up &rarr;
           </Link>
         </p>

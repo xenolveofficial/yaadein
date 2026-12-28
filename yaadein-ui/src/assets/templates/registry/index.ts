@@ -27,6 +27,7 @@ export function searchTemplateMetadata(
       tpl.name.toLowerCase().includes(q) ||
       tpl.tagline.toLowerCase().includes(q) ||
       tpl.aesthetic.toLowerCase().includes(q) ||
-      tpl.revealStyle.toLowerCase().includes(q)
+      tpl.revealStyle.toLowerCase().includes(q) ||
+      (tpl.subcategory && tpl.subcategory.toLowerCase().includes(q))
   );
 }

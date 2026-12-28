@@ -7,6 +7,7 @@ vi.mock("@/lib/supabase/server", () => ({
 
 import { createClient } from "@/lib/supabase/server";
 import { POST as createOrder } from "./create-order/route";
+import { POST as createInvitationOrder } from "./create-invitation-order/route";
 import { POST as verify } from "./verify/route";
 
 const fetchMock = vi.fn();
@@ -122,6 +123,68 @@ describe("POST /api/payment/create-order", () => {
     );
 
     expect(response.status).toBe(502);
+  });
+});
+
+describe("POST /api/payment/create-invitation-order", () => {
+  const id = "0b7e3f1a-5c2d-4a8e-9f10-2b3c4d5e6f70";
+
+  it("relays to the API's order route for that invitation, with nothing else", async () => {
+    upstreamReturns({ orderId: "o1", amountPaise: 149900 });
+
+    const response = await createInvitationOrder(
+      request("/api/payment/create-invitation-order", {
+        invitationId: id,
+        amount: 1,
+        amountPaise: 1,
+        currency: "USD",
+      })
+    );
+
+    expect(response.status).toBe(200);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toBe(`http://localhost:8000/api/v1/invitations/${id}/order`);
+    expect(JSON.parse(init.body)).toEqual({});
+    expect(init.headers.Authorization).toBe("Bearer user-token");
+  });
+
+  it.each([
+    ["missing", {}],
+    ["not a string", { invitationId: 42 }],
+    ["not a UUID", { invitationId: "abc" }],
+    ["a path trying to leave the route", { invitationId: `${id}/../../payments/orders` }],
+  ])("rejects an invitationId that is %s, without calling the API", async (_label, body) => {
+    const response = await createInvitationOrder(request("/api/payment/create-invitation-order", body));
+
+    expect(response.status).toBe(400);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects a body that is not JSON", async () => {
+    const response = await createInvitationOrder(request("/api/payment/create-invitation-order", "nope"));
+    expect(response.status).toBe(400);
+  });
+
+  it("returns 401 and does not call the API when signed out", async () => {
+    signedInAs(null);
+
+    const response = await createInvitationOrder(
+      request("/api/payment/create-invitation-order", { invitationId: id })
+    );
+
+    expect(response.status).toBe(401);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("relays the API's error, such as an invitation that is already paid", async () => {
+    upstreamReturns({ detail: "You have already paid. Your invitation is now published." }, 409);
+
+    const response = await createInvitationOrder(
+      request("/api/payment/create-invitation-order", { invitationId: id })
+    );
+
+    expect(response.status).toBe(409);
+    expect((await response.json()).detail).toContain("already paid");
   });
 });
 

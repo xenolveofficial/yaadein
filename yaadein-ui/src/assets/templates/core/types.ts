@@ -81,6 +81,8 @@ export interface StoryContent {
   giftNote: string;
   directGiftDetails: string;
   chapters: StoryChapters;
+  galleryAssetIds?: string[];
+  galleryUrls?: string[];
 }
 
 export interface InviteData {
@@ -182,10 +184,13 @@ export interface TemplateProps {
   onFieldSelect?: (fieldKey: string) => void;
 }
 
+export type WeddingSubcategory = "muslim" | "indian" | "hindu" | "christian" | "modern";
+
 export interface TemplateMetadata {
   id: string;
   name: string;
   category: EventCategory;
+  subcategory?: WeddingSubcategory;
   tagline: string;
   aesthetic: string;
   revealStyle: RevealStyle;

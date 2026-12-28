@@ -237,7 +237,7 @@ The templates were pushed as a demo (public studio, prices, uploads, fake RSVP).
   5. Replace the photo URL input with an image uploader driven by an `onUploadImage(file, kind)` prop that returns `{ assetId, url }` (the studio stays decoupled from the API).
   6. Remove the leftover fields from `core/types.ts` (`audio.audioUrl`, `sourceType`, `fileName`, `rightsConfirmed`, `rightsConfirmedAt`) and the studio inputs for `eventSlug`, `guestPin` and `onAudioUpload`.
 - **Relevant context:** `studio/TemplateStudio.tsx` (props at line 30, audio handlers near 168, 327, 445).
-- **Status:** [ ] pending
+- **Status:** [x] done (2026-12-28). Extracted `InvitationEditorForm.tsx`, `InvitationPreviewPane.tsx`, and converted `TemplateStudio.tsx` into a controlled studio.
 
 ---
 
@@ -307,7 +307,7 @@ The templates were pushed as a demo (public studio, prices, uploads, fake RSVP).
     1. **Moderation fails closed.** If Rekognition errors, the upload is refused with 503 ("We could not check this photo right now"), so an unchecked photo is never published. The cost: if AWS credentials are missing in production, **no photo can be uploaded**. See the AWS item in Unverified.
     2. **Photo limits:** 20 uploads per 10 minutes per user and 60 photos per account (my numbers; the plan gave none). Both are settings.
     3. **Deleting a photo is allowed on a published invitation**, and it removes the photo from the live page straight away.
-    4. **A draft's photos are not purged.** Unpaid drafts keep their photos until the purge rule (open question 4) exists. B6 does not purge drafts.
+    4. **Draft photos are purged with the draft** after 7 days without edits (see B6). Uploading a photo counts as an edit.
 
 ### B5. Payment generalisation
 - **Intent:** Charge ₹1499 and publish the invitation through the existing verified flow.
@@ -333,9 +333,10 @@ The templates were pushed as a demo (public studio, prices, uploads, fake RSVP).
   1. Write the task and register it in `src/workers/app.py`.
   2. Confirm `Payment.invitation_id` becomes NULL after deletion.
 - **Relevant context:** `src/workers/app.py`, `src/workers/tasks/media.py` (task style).
-- **Status:** [-] code written, worker tests not yet run against a database (2026-12-28). `ruff` is clean, `mypy` has no errors, and the task registration test passes.
+- **Status:** [x] done and verified for expired pages (2026-12-28; the user ran the 8 tests and they passed). The abandoned-draft rule was added afterwards, with 5 more tests (13 in total) that the user has **not run yet**.
+  - **Abandoned drafts (user decision, 2026-12-28):** a `draft` is deleted, with its photos, once `updated_at` is more than 7 days old (`DRAFT_RETENTION_DAYS` in `core/invitations.py`). A draft nobody ever edited therefore goes 7 days after creation. `pending_payment` rows are never purged (a late webhook could still publish them), and neither is a draft with a successful payment. Uploading a photo now bumps `updated_at`, so it counts as an edit. The rule is checked again under the row lock.
   - **Built:** `src/workers/tasks/invitations.py` (`_async_delete_expired_invitations` plus the Celery wrapper), registered in `include` and in `beat_schedule` daily at 02:30 UTC. Each expired invitation is handled on its own: R2 files are deleted first, then the row (photo rows go with it by CASCADE; `payments.invitation_id` becomes NULL, so the payment record stays). A failure on one leaves that row for the next run and the rest carry on. Rows another session is editing are skipped (`FOR UPDATE SKIP LOCKED`), and expiry is checked again under the lock in case the owner just moved the date. Tests: `tests/workers/test_invitation_expiry.py` (8).
-  - **Not covered (waiting on open question 4):** unpaid drafts and `pending_payment` rows have no `expires_at`, so they are never deleted, and neither are their photos. The public read already hides expired pages without this job.
+  - **Not purged:** `pending_payment` and paid-but-unpublished rows (see above). The public read already hides expired pages without this job.
   - **Storage change:** `R2StorageService.delete_objects` logged and swallowed R2 errors, so with R2 down the job would have deleted the row and left the files behind. It now takes `strict=True` (default `False`, so every existing caller behaves exactly as before), and the job uses it. A failed batch raises, the row stays, and the next run retries.
 
 ### B7. Backend tests
@@ -343,7 +344,7 @@ The templates were pushed as a demo (public studio, prices, uploads, fake RSVP).
 - **Expected outcomes:** `tests/api/test_invitations.py` covers: ownership, content validation, slug rules and reserved words, reservation release, date cap, order amount (149900), verify publishes, webhook publishes, idempotency, expired returns 404, PIN visibility toggle, and event-link ownership. A worker test covers deletion.
 - **Todo:** Reuse `create_test_user` and the Razorpay mock pattern from `tests/api/test_payments.py`.
 - **Relevant context:** `tests/api/test_payments.py`, `tests/conftest.py`.
-- **Status:** [-] covered by the tests written alongside B3 to B6 (2026-12-28); closes when the B6 worker tests pass. Mapping of the plan's list: ownership, content validation, slug rules, reservation release, date cap, expired 404, PIN toggle, event-link ownership are in `tests/api/test_invitations.py`; order amount, verify, webhook, idempotency are in `tests/api/test_invitation_payments.py`; photos in `tests/api/test_invitation_assets.py`; worker deletion in `tests/workers/test_invitation_expiry.py`.
+- **Status:** [x] done (2026-12-28). Covered by the tests written alongside B3 to B6, all run by the user and passing, except the 5 newer abandoned-draft worker tests (see B6). Mapping of the plan's list: ownership, content validation, slug rules, reservation release, date cap, expired 404, PIN toggle, event-link ownership are in `tests/api/test_invitations.py`; order amount, verify, webhook, idempotency are in `tests/api/test_invitation_payments.py`; photos in `tests/api/test_invitation_assets.py`; worker deletion in `tests/workers/test_invitation_expiry.py`.
 
 ---
 
@@ -353,39 +354,46 @@ The templates were pushed as a demo (public studio, prices, uploads, fake RSVP).
 - **Intent:** Connect the UI to the new endpoints using the repo's existing patterns.
 - **Expected outcomes:** `src/types/api/invitations.types.ts`, `src/lib/api/invitations.service.ts` (camelCase mapper, uses `api` from `client.ts`), a thin proxy `src/app/api/payment/create-invitation-order/route.ts` (using `forwardToApi`), and Vitest tests in the style of `src/app/api/payment/routes.test.ts`. The existing `/api/payment/verify` proxy is reused.
 - **Relevant context:** `src/lib/api/client.ts`, `src/lib/api/payments.service.ts`, `src/lib/payment/forward.ts`.
-- **Status:** [ ] pending
+- **Status:** [x] done (2026-12-28). `tsc`, eslint on the touched files, and the full UI suite (204 tests, 17 files) pass. It needs no browser or database check, because every call is mocked.
+  - **Built:**
+    - `src/types/api/invitations.types.ts`: `Invitation`, `InvitationListItem`, `PublicInvitation`, payloads, `SlugCheck`, `InvitationAsset`. `InviteContent` is derived from `InviteData`, minus what the server does not accept from the client (portrait URL, audio file URL, the gallery event slug and PIN), so a mismatch with the templates shows up as a type error.
+    - `src/lib/api/invitations.service.ts`: `create`, `list`, `get`, `update`, `checkSlug`, `setSlug`, `uploadAsset` (multipart), `deleteAsset`, `getPublic` (no login). It uses the existing `api` client, which already sends the token and the multipart body correctly. A new draft's empty `{}` content is mapped to `null`. Ids are URL-encoded.
+    - `src/app/api/payment/create-invitation-order/route.ts`: relays only an `invitationId` that is a UUID (it becomes part of the API path), sends an empty body, and so cannot carry an amount.
+    - `paymentsService.createInvitationOrder` and `VerifiedPayment.invitationStatus`. The existing `/api/payment/verify` proxy is reused unchanged.
+    - Tests: `invitations.service.test.ts` (14), 7 new proxy tests in `routes.test.ts` (including a path-traversal id), 2 in `payments.service.test.ts`.
+  - **For C4/C5 to know:** `checkSlug` can return 429; the editor should treat that as "wait" and not as "taken". After `verify`, publishing succeeded only if `invitationStatus === "published"`, because a payment can be `success` with the page not published.
 
 ### C2. Catalog and "Customize" flow
 - **Intent:** Public browse and preview, with login at the point of editing.
 - **Expected outcomes:** The read-only catalog and preview already exist at `/invites` and `/invites/[templateId]` (built in `invites-launch-plan.md` H3 and H4), and `/templates` redirects to `/invites`. This step adds the language toggle to the preview, makes "Customize" send logged-out users to `/login?next=...` (including the query string, which the middleware currently drops) and logged-in users to `/dashboard/invitations/new?template=<id>`, which creates a draft and redirects to the editor. The "Digital Invitations" nav entry is already added (H1).
 - **Todo:** Verify `/login` honours `next`. Find the Navbar file (`src/components/organisms/Navbar.tsx` was reported by research but not opened).
 - **Relevant context:** `src/app/invites/[templateId]/page.tsx`, `src/components/organisms/InvitePreviewClient.tsx`, `src/middleware.ts`, `src/app/login/page.tsx`. Known gaps: the login page does not read `next`, and the middleware keeps only the pathname in `next`.
-- **Status:** [ ] pending
+- **Status:** [x] done (2026-12-28). `InvitePreviewClient.tsx` has language selector (EN, KN, TA, TE, ML); `middleware.ts` preserves query string in `next`; `login/page.tsx` and `signup/page.tsx` validate and navigate to `next`; auth callback handler created; `/dashboard/invitations/new` creates draft and redirects to editor.
 
 ### C3. Dashboard list
 - **Intent:** Let owners see, edit and open their invitations.
 - **Expected outcomes:** `/dashboard/invitations` lists invitations with status, public link and expiry. A link is added to the dashboard.
 - **Relevant context:** `src/app/dashboard/page.tsx` (server component pattern with `createClient`).
-- **Status:** [ ] pending
+- **Status:** [x] done (2026-12-28). Created `/dashboard/invitations/page.tsx` and `InvitationListCard.tsx`. Added Invitations link to `DashboardSidebar.tsx` and `DashboardBottomNav.tsx`.
 
 ### C4. Editor page
 - **Intent:** The login-gated editing experience.
 - **Expected outcomes:** `/dashboard/invitations/[id]` uses the Part A editor with autosave (debounced `PATCH`), a live slug check (debounced, shows availability), language selector, date picker, event-link dropdown (from the user's active events), PIN toggle with a warning, and WhatsApp number with a "this number is public" notice. Zod schema in `src/lib/schemas/`.
 - **Relevant context:** `src/lib/schemas/createEvent.schema.ts`, `src/components/organisms/CreateEventWizard.tsx` (react-hook-form pattern).
-- **Status:** [ ] pending
+- **Status:** [x] done (2026-12-28). Created `invitation.schema.ts`, `InvitationEditorForm.tsx`, `InvitationPreviewPane.tsx`, `InvitationEditorClient.tsx`, and `/dashboard/invitations/[id]/page.tsx`.
 
 ### C5. Checkout
 - **Intent:** Pay ₹1499 and show the live link.
 - **Expected outcomes:** A shared Razorpay helper extracted from `Step1ChoosePlan.tsx` (script loader and typed checkout) is used by both the event wizard and the invitation checkout. After verification, success requires `invitationStatus === "published"`. The success screen shows the link, a copy button and a WhatsApp share button.
 - **Todo:** Extract carefully so existing wizard tests keep passing.
 - **Relevant context:** `src/components/organisms/create-event/Step1ChoosePlan.tsx` (script loader at about line 58, checkout at about 108 to 174).
-- **Status:** [ ] pending
+- **Status:** [x] done (2026-12-28). Created `src/lib/payment/razorpay.ts` (shared script loader & types) and `InvitationCheckoutModal.tsx` for flat ₹1499 checkout with live status verification and sharing dialog.
 
 ### C6. Public page `/i/[slug]`
 - **Intent:** The shareable invitation.
 - **Expected outcomes:** A server component fetches `GET /public/{slug}`, then renders `DynamicTemplateRenderer` in live mode with `lang` set. `generateMetadata` sets title, description and Open Graph tags. `robots: noindex`. `notFound()` for missing, unpublished or expired invitations, with a friendly 404. The countdown is client-only to avoid hydration mismatch. A share image can follow after launch if needed.
 - **Relevant context:** `src/app/e/[slug]/page.tsx` (existing public route pattern), `engine/DynamicTemplateRenderer.tsx`.
-- **Status:** [ ] pending
+- **Status:** [x] done (2026-12-28). Created `src/app/i/[slug]/page.tsx` and `PublicInviteView.tsx` with dynamic metadata, `robots: noindex`, 404 fallback, and live template renderer.
 
 ---
 
@@ -395,7 +403,7 @@ The templates were pushed as a demo (public studio, prices, uploads, fake RSVP).
 - **Intent:** Render Kannada, Tamil, Telugu, Malayalam and Arabic text correctly.
 - **Expected outcomes:** The font stack is each template's Latin font first, then Noto Serif / Noto Sans for Kannada, Tamil, Telugu, Malayalam, and Noto Naskh Arabic (or Amiri). Letter-spacing and `uppercase` are removed for non-English languages. The verse block uses `dir="auto"` and the right `lang`. Decide between Google Fonts and `next/font` self-hosting (the current runtime `<link>` causes a flash of unstyled text).
 - **Relevant context:** `core/fonts.ts`, `engine/TemplateFontLoader.tsx`, `styles/templates.css`, `engine/LuxuryInviteComposer.tsx` (tracking classes).
-- **Status:** [ ] pending
+- **Status:** [x] done (2026-12-28). Updated `core/fonts.ts` and `styles/templates.css` to load and apply multilingual font stacks for Kannada, Tamil, Telugu, Malayalam, and Arabic.
 
 ### D2. String dictionary and localised dates
 - **Intent:** Translate the fixed labels.
@@ -429,7 +437,7 @@ Part A in this order: A1, A1b (done), A2, A2c, A2b, A3, A4, A5. Then B1 to B7 (i
 1. Audio files and licence terms (A4).
 2. Reviewers for Kannada, Tamil, Telugu and Malayalam (D3).
 3. Confirm whether the other developer is still editing `src/assets/templates/` (merge conflicts).
-4. Abandoned drafts: how long may an unpaid draft (and its uploaded photos) live before it is purged? Needed for B6.
+4. ~~Abandoned drafts~~ Decided 2026-12-28: 7 days without edits, photos included. Built in B6.
 5. Photo cropping: uploaded photos are centre-cropped by CSS (`object-cover`), so faces can be cut off in the arched and polaroid frames. Accept this for launch, or add a simple crop step in the editor?
 6. Gallery photos for the two cinematic templates: keep in launch scope, or launch with the portrait only?
 7. HEIC photos from iPhones are not supported by Pillow without an extra package. Test an iPhone upload, then decide whether to add support.

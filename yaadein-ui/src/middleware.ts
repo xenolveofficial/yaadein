@@ -14,7 +14,8 @@ export async function middleware(request: NextRequest) {
   if ((isDashboard || isManageEvent) && !user) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
-    loginUrl.searchParams.set("next", path);
+    const fullTarget = `${request.nextUrl.pathname}${request.nextUrl.search}`;
+    loginUrl.searchParams.set("next", fullTarget);
     return NextResponse.redirect(loginUrl);
   }
 

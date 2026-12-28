@@ -34,7 +34,15 @@ export default function SignupPage() {
   const [isLoading, setIsLoading] = React.useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = React.useState(false);
   const [isSubmitted, setIsSubmitted] = React.useState(false);
+  const [nextParam, setNextParam] = React.useState<string | null>(null);
   const supabase = createClient();
+
+  React.useEffect(() => {
+    const next = new URLSearchParams(window.location.search).get("next");
+    if (next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\")) {
+      setNextParam(next);
+    }
+  }, []);
 
   const { control, handleSubmit } = useForm<SignupFormData>({
     resolver: zodResolver(signupSchema),
@@ -75,10 +83,16 @@ export default function SignupPage() {
   const handleGoogleSignIn = async () => {
     setIsGoogleLoading(true);
     try {
+      const next = new URLSearchParams(window.location.search).get("next");
+      const redirectTo = new URL("/auth/callback", window.location.origin);
+      if (next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\")) {
+        redirectTo.searchParams.set("next", next);
+      }
+
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: redirectTo.toString(),
         },
       });
       if (error) {
@@ -215,7 +229,10 @@ export default function SignupPage() {
 
         <p className="text-center text-sm text-text-secondary">
           Already have an account?{" "}
-          <Link href="/login" className="font-bold text-brand-primary hover:underline">
+          <Link
+            href={nextParam ? `/login?next=${encodeURIComponent(nextParam)}` : "/login"}
+            className="font-bold text-brand-primary hover:underline"
+          >
             Sign in &rarr;
           </Link>
         </p>

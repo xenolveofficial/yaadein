@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { CalendarDays, Plus, Settings, CreditCard, LogOut, User } from "lucide-react";
+import { CalendarDays, Plus, Mail, Settings, CreditCard, LogOut, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { Avatar } from "@/components/atoms/Avatar";
@@ -18,6 +18,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { label: "My Events", href: "/dashboard", icon: CalendarDays },
   { label: "Create Event", href: "/dashboard/create-event", icon: Plus },
+  { label: "Invitations", href: "/dashboard/invitations", icon: Mail },
   { label: "Settings", href: "/dashboard/settings", icon: Settings },
   { label: "Billing", href: "/dashboard/billing", icon: CreditCard },
 ];

@@ -51,6 +51,32 @@ describe("paymentsService", () => {
     expect(sent).not.toHaveProperty("currency");
   });
 
+  it("posts an invitation order request with only the invitation id", async () => {
+    const order = { paymentId: "p1", orderId: "o1", amountPaise: 149900, currency: "INR", keyId: "k" };
+    fetchMock.mockResolvedValue(jsonResponse(order));
+
+    const result = await paymentsService.createInvitationOrder("i1");
+
+    expect(result).toEqual(order);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("/api/payment/create-invitation-order");
+    expect(JSON.parse(init.body)).toEqual({ invitationId: "i1" });
+  });
+
+  it("returns the invitation status from verify, so the caller can tell if the page is live", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({ id: "p1", status: "success", eventStatus: null, invitationStatus: "published" })
+    );
+
+    const result = await paymentsService.verify({
+      razorpayOrderId: "o",
+      razorpayPaymentId: "p",
+      razorpaySignature: "s",
+    });
+
+    expect(result.invitationStatus).toBe("published");
+  });
+
   it("posts the checkout result to the verify route", async () => {
     fetchMock.mockResolvedValue(jsonResponse({ id: "p1", status: "paid", eventStatus: "active" }));
     const checkout = {

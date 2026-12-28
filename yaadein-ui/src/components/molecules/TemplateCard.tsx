@@ -49,7 +49,7 @@ function PaletteFace({ template, fill = false }: PaletteFaceProps) {
 }
 
 export function TemplateCard({ template, livePreview = false, className }: TemplateCardProps) {
-  const { id, name, category, tagline, badge, palette } = template
+  const { id, name, category, subcategory, tagline, badge, palette } = template
 
   // The live preview renders the template's own links (maps, WhatsApp, ...), and an <a> cannot
   // contain another <a>. So the card is a plain container, and the title link is stretched over it.
@@ -67,6 +67,11 @@ export function TemplateCard({ template, livePreview = false, className }: Templ
         <div className="flex flex-col gap-2 p-4">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="default" className="capitalize">{category}</Badge>
+            {subcategory && (
+              <Badge variant="elite" className="capitalize text-[10px] px-2 py-0.5">
+                {subcategory}
+              </Badge>
+            )}
             {badge && <Badge variant="premium">{badge}</Badge>}
           </div>
           <h3 className="font-body font-bold text-text-primary group-hover:text-brand-primary transition-colors">

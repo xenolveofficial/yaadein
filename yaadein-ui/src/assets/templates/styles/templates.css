@@ -1,28 +1,28 @@
 /* Scoped utilities for Yaadein Digital Invite Templates (no global token overrides) */
 
 .font-serif-cormorant {
-  font-family: "Cormorant Garamond", Georgia, serif;
+  font-family: "Cormorant Garamond", "Noto Serif Kannada", "Noto Serif Tamil", "Noto Serif Telugu", "Noto Serif Malayalam", "Amiri", Georgia, serif;
 }
 .font-serif-bodoni {
-  font-family: "Bodoni Moda", "Playfair Display", Georgia, serif;
+  font-family: "Bodoni Moda", "Playfair Display", "Noto Serif Kannada", "Noto Serif Tamil", "Noto Serif Telugu", "Noto Serif Malayalam", "Amiri", Georgia, serif;
 }
 .font-serif-cinzel {
-  font-family: "Cinzel", Georgia, serif;
+  font-family: "Cinzel", "Noto Serif Kannada", "Noto Serif Tamil", "Noto Serif Telugu", "Noto Serif Malayalam", "Amiri", Georgia, serif;
 }
 .font-serif-playfair {
-  font-family: "Playfair Display", Georgia, serif;
+  font-family: "Playfair Display", "Noto Serif Kannada", "Noto Serif Tamil", "Noto Serif Telugu", "Noto Serif Malayalam", "Amiri", Georgia, serif;
 }
 .font-serif-dm {
-  font-family: "DM Serif Display", Georgia, serif;
+  font-family: "DM Serif Display", "Noto Serif Kannada", "Noto Serif Tamil", "Noto Serif Telugu", "Noto Serif Malayalam", "Amiri", Georgia, serif;
 }
 .font-script-vibes {
-  font-family: "Great Vibes", cursive;
+  font-family: "Great Vibes", "Noto Serif Kannada", "Noto Serif Tamil", "Noto Serif Telugu", "Noto Serif Malayalam", cursive;
 }
 .font-script-italianno {
-  font-family: "Italianno", "Great Vibes", cursive;
+  font-family: "Italianno", "Great Vibes", "Noto Serif Kannada", "Noto Serif Tamil", "Noto Serif Telugu", "Noto Serif Malayalam", cursive;
 }
 .font-script-petit {
-  font-family: "Petit Formal Script", "Great Vibes", cursive;
+  font-family: "Petit Formal Script", "Great Vibes", "Noto Serif Kannada", "Noto Serif Tamil", "Noto Serif Telugu", "Noto Serif Malayalam", cursive;
 }
 .cinematic-paper-desk {
   background-color: #f8f5f2;
@@ -32,13 +32,13 @@
   background: linear-gradient(180deg, #e8f1f8 0%, #f5f9fc 30%, #dcebf6 62%, #f4f7fb 100%);
 }
 .font-sans-jakarta {
-  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  font-family: "Plus Jakarta Sans", "Noto Sans Kannada", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Malayalam", system-ui, sans-serif;
 }
 .font-sans-montserrat {
-  font-family: "Montserrat", system-ui, sans-serif;
+  font-family: "Montserrat", "Noto Sans Kannada", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Malayalam", system-ui, sans-serif;
 }
 .font-sans-space {
-  font-family: "Space Grotesk", system-ui, sans-serif;
+  font-family: "Space Grotesk", "Noto Sans Kannada", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Malayalam", system-ui, sans-serif;
 }
 
 .paper-grain {

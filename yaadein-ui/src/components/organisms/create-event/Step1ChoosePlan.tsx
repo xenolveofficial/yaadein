@@ -16,36 +16,10 @@ import {
   type CheckoutResult,
 } from "@/lib/api/payments.service";
 
-const CHECKOUT_SCRIPT_SRC = "https://checkout.razorpay.com/v1/checkout.js";
-
-interface RazorpayCheckoutResponse {
-  razorpay_order_id: string;
-  razorpay_payment_id: string;
-  razorpay_signature: string;
-}
-
-interface RazorpayCheckoutOptions {
-  key: string;
-  amount: number;
-  currency: string;
-  name: string;
-  description: string;
-  order_id: string;
-  handler: (response: RazorpayCheckoutResponse) => void;
-  theme?: { color: string };
-  modal?: { ondismiss: () => void };
-}
-
-interface RazorpayInstance {
-  open: () => void;
-  on: (event: "payment.failed", handler: (response: { error?: { description?: string } }) => void) => void;
-}
-
-declare global {
-  interface Window {
-    Razorpay?: new (options: RazorpayCheckoutOptions) => RazorpayInstance;
-  }
-}
+import {
+  loadRazorpayScript,
+  type RazorpayCheckoutResponse,
+} from "@/lib/payment/razorpay";
 
 interface Step1ChoosePlanProps {
   eventId: string;
@@ -53,22 +27,6 @@ interface Step1ChoosePlanProps {
   /** Called once the API has verified the payment and activated the event. */
   onPaymentSuccess: () => void;
   paymentCompleted: boolean;
-}
-
-function loadCheckoutScript(): Promise<void> {
-  if (window.Razorpay) return Promise.resolve();
-
-  return new Promise((resolve, reject) => {
-    const existing = document.querySelector<HTMLScriptElement>(`script[src="${CHECKOUT_SCRIPT_SRC}"]`);
-    const script = existing ?? document.createElement("script");
-    script.addEventListener("load", () => resolve(), { once: true });
-    script.addEventListener("error", () => reject(new Error("Failed to load payment system")), { once: true });
-    if (!existing) {
-      script.src = CHECKOUT_SCRIPT_SRC;
-      script.async = true;
-      document.body.appendChild(script);
-    }
-  });
 }
 
 const formatRupees = (value: number) => value.toLocaleString("en-IN");
@@ -110,7 +68,7 @@ export function Step1ChoosePlan({
     setLoading(true);
 
     try {
-      await loadCheckoutScript();
+      await loadRazorpayScript();
       const Razorpay = window.Razorpay;
       if (!Razorpay) throw new Error("Failed to load payment system");
 
