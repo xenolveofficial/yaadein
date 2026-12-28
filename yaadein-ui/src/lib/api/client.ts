@@ -77,14 +77,22 @@ async function fetchApi<T>(path: string, options: RequestOptions = {}): Promise<
     }
 
     if (!response.ok) {
-      let errorData;
+      const errorText = await response.text();
+      let errorData: any;
       try {
-        errorData = await response.json();
-      } catch (e) {
-        errorData = await response.text();
+        errorData = errorText ? JSON.parse(errorText) : undefined;
+      } catch {
+        errorData = errorText;
       }
       // FastAPI reports errors as { detail: string } (or a list for validation errors).
-      const detail = typeof errorData?.detail === 'string' ? errorData.detail : undefined;
+      let detail: string | undefined;
+      if (typeof errorData?.detail === 'string') {
+        detail = errorData.detail;
+      } else if (Array.isArray(errorData?.detail)) {
+        detail = errorData.detail
+          .map((err: any) => (typeof err === 'object' && err?.msg ? err.msg : String(err)))
+          .join(', ');
+      }
       throw new ApiError(
         detail || errorData?.message || response.statusText || 'API request failed',
         response.status,
@@ -97,7 +105,16 @@ async function fetchApi<T>(path: string, options: RequestOptions = {}): Promise<
       return {} as T;
     }
 
-    return response.json();
+    const responseText = await response.text();
+    if (!responseText) {
+      return {} as T;
+    }
+
+    try {
+      return JSON.parse(responseText) as T;
+    } catch {
+      return responseText as unknown as T;
+    }
   } catch (error) {
     if (error instanceof ApiError) {
       throw error;
