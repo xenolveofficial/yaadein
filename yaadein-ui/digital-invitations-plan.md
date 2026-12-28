@@ -64,8 +64,8 @@ State machine for an invitation:
 - Whether `/login` honours the `next` query param after sign-in.
 - Whether the FastAPI DB role bypasses RLS (owner/superuser). Existing tables enable RLS in `Table_schema.sql`, so the new table should too.
 - Only `LuxuryInviteComposer`, `CinematicStoryComposer` and two spec files were read in full. Every launch template must be checked visually, with and without a photo, and in all 5 languages.
-- Amazon Rekognition's accepted image formats (believed to be JPEG and PNG only, 5 MB limit for bytes) are from memory, not checked against its docs. Confirm before B4b.
-- `resize_image_width` in `Yaadein-api/src/services/images.py` does not convert image modes (CMYK, palette). Test it with such files before reusing it.
+- Amazon Rekognition's accepted image formats (believed to be JPEG and PNG only, 5 MB limit for bytes) are from memory, not checked against its docs, and the IBM docs tool does not cover AWS. B4b avoids the question by always sending Rekognition a JPEG of at most 1200 px, so it works whatever the real limits are. Confirm with one real call in staging.
+- ~~`resize_image_width` does not convert image modes (CMYK, palette).~~ Tested 2026-12-27 (Pillow 12.2): CMYK, palette, RGBA, LA, BMP, TIFF and WebP all convert; EXIF and GPS are stripped; but 16-bit greyscale PNG turns white and animated images keep one frame. B4b uses its own pipeline (`invitation_images.py`) that handles both, and leaves `images.py` untouched.
 - Whether AWS credentials for Rekognition are configured in the production API environment (the media worker already depends on it).
 - Existing `payments` RLS policies ("Users can update own payments") allow a client with a user JWT to touch their own payment rows. Publishing is driven by the API, not by the row's `status`, so this is a known gap and not part of this plan.
 
@@ -198,6 +198,8 @@ The templates were pushed as a demo (public studio, prices, uploads, fake RSVP).
     - 4d: audio is deferred to A4 (the composer keeps `audioUrl` until presets exist).
     - 4c result: the RSVP form, "Grazie", `ConfettiBurst`, the form state, `handleRsvpSubmit` and the `onRsvpSubmit` prop are gone; `WhatsAppRsvp` is mounted instead. The leftover English strings (polaroid hint, photo labels, music and hotel-close labels, dress-code alt text) now come from `getStrings`. `tsc`, tests (124) and eslint on the file are clean.
   - A2b-5: [-] partly done (2026-12-26). The two spec files and `CinematicStorySpec` now hold design data only (colours, images, reveal variant); `CinematicHotel` and `CinematicFaqItem` are removed. **Not done:** removing `RsvpSubmission` and `TemplateProps.onRsvpSubmit` from `core/types.ts`.
+    - **Decision (2026-12-27): option (b).** The user chose to give the five Romance templates the cinematic treatment (WhatsApp button, shared strings, `data.story`) instead of removing them. This is frontend work still to do, so `RsvpSubmission` and `onRsvpSubmit` stay in `core/types.ts` until the five are converted. Backend: all five ids stay in `ALLOWED_TEMPLATE_IDS`. (The question below is kept for the record.)
+
     - **Open question:** five other registered wedding templates still have their own fake RSVP forms and use `onRsvpSubmit`: `LavenderTulleRomance`, `BlushPetalRomance`, `WhiteFeathersRomance`, `BordeauxLaceRomance`, `CrimsonKeyDoorRomance` (ids `wedding-lavender-tulle`, `wedding-blush-petals`, `wedding-white-feathers`, `wedding-bordeaux-lace`, `wedding-crimson-key-door`). They are in `registry/loaders.ts` and `metadata.ts` (and have `STORY_SAMPLES` entries), but are not in the "Launch templates (REVISED)" table above, which lists 13 wedding templates. The type cleanup cannot finish until the user decides: (a) remove them from the registry, or (b) give them the same treatment as the cinematic templates (WhatsApp button, shared strings, `data.story`).
   - Decision: the 15 `chapterLabels` move into `story.chapters` (all strings, sample-filled). The studio will expose only the few that are real content (venue blurb, quotes, closing note).
 
@@ -291,10 +293,21 @@ The templates were pushed as a demo (public studio, prices, uploads, fake RSVP).
 - **Expected outcomes:** `POST /api/v1/invitations/{id}/assets` (multipart: `file`, `kind` = `portrait` or `gallery`), `DELETE /api/v1/invitations/{id}/assets/{asset_id}`. Owner only. Enforces size, type, pixel cap, per-invitation counts (1 portrait, 6 gallery), per-user rate limit and total cap. Strips metadata, resizes, converts to WebP, moderates, stores in R2 under `invitations/{invitation_id}/images/`. Uploading a new portrait replaces the old one and deletes the old object. Owner and public views return resolved URLs. A new `src/services/invitation_images.py` holds the image pipeline so it can be unit-tested without HTTP.
 - **Todo:**
   1. Add the service and the two endpoints.
-  2. Confirm Rekognition's accepted formats and the behaviour of `resize_image_width` on CMYK and palette images (see Unverified items).
+  2. ~~Confirm Rekognition's accepted formats and the behaviour of `resize_image_width` on CMYK and palette images.~~ Resolved by design (see Unverified items).
   3. Add the per-user cap and rate limit with `rate_limit.hit`.
 - **Relevant context:** `src/services/storage.py` (`upload_bytes`, `delete_object`, `delete_objects`), `src/services/media_urls.py` (`public_url`), `src/services/moderation.py`, `src/services/images.py`, `src/services/rate_limit.py`, `src/workers/tasks/media.py` (how moderation is called today).
-- **Status:** [ ] pending (depends on B2)
+- **Status:** [x] done and verified (2026-12-28). The user ran the SQL and all API tests passed. Decisions 1 to 4 below were accepted. **Not done, by choice:** a real upload in staging to confirm Rekognition's limits. The pipeline sends Rekognition a small JPEG, so it should not matter, but it is unconfirmed. Also still to check: AWS credentials in production (uploads fail with 503 without them).
+  - **Built:**
+    - `src/services/invitation_images.py`: `process_image(bytes)` returns a WebP for storage and a JPEG copy for moderation. Type is read from the bytes (JPEG, PNG, WebP only; **HEIC, GIF, BMP and TIFF are refused** with "Please upload a JPEG, PNG or WebP photo."). 8 MB cap, 40-megapixel cap checked from the header before decoding, animated images refused, long edge 1200 px, never enlarged, EXIF orientation applied, EXIF/GPS/ICC removed, 16-bit greyscale handled.
+    - `invitation_assets` table (model, migration `b7c8d9e0f1a2`, `Table_schema.sql`): `kind` is `portrait` or `gallery`; rows are deleted with their invitation; RLS is on with no policy, because only the API touches it.
+    - `POST /api/v1/invitations/{id}/assets` (multipart `kind` + `file`) and `DELETE /api/v1/invitations/{id}/assets/{asset_id}`. Owner only; takes a row lock so two uploads cannot both pass the count check; per-user rate limit (20 per 10 min); at most 6 gallery photos per invitation and 60 photos per account; a new portrait replaces the old one, and the old file is deleted only after the new row is saved; a failed save removes the new file.
+    - `PATCH` and `POST` now reject a photo id that does not belong to the same invitation (and a gallery photo used as a portrait). Owner and public responses return resolved `assets.photoUrl` and `assets.galleryUrls`. Deleting a photo also removes it from `content`.
+    - Tests: `tests/services/test_invitation_images.py` (34, pass) and `tests/api/test_invitation_assets.py` (28, need the database).
+  - **Decisions I made (please confirm):**
+    1. **Moderation fails closed.** If Rekognition errors, the upload is refused with 503 ("We could not check this photo right now"), so an unchecked photo is never published. The cost: if AWS credentials are missing in production, **no photo can be uploaded**. See the AWS item in Unverified.
+    2. **Photo limits:** 20 uploads per 10 minutes per user and 60 photos per account (my numbers; the plan gave none). Both are settings.
+    3. **Deleting a photo is allowed on a published invitation**, and it removes the photo from the live page straight away.
+    4. **A draft's photos are not purged.** Unpaid drafts keep their photos until the purge rule (open question 4) exists. B6 does not purge drafts.
 
 ### B5. Payment generalisation
 - **Intent:** Charge ₹1499 and publish the invitation through the existing verified flow.
@@ -304,7 +317,14 @@ The templates were pushed as a demo (public studio, prices, uploads, fake RSVP).
   2. Update `src/schemas/payment.py` and `_to_response`.
   3. Make sure the slug is still held by this invitation at activation time (conflict handling).
 - **Relevant context:** `src/api/v1/payments.py` (activation helper at line 55, verify at 216, webhook at 272), `src/services/razorpay.py`.
-- **Status:** [ ] pending
+- **Status:** [x] done and verified (2026-12-27). The user ran all API tests against a dev database and they passed. The three decisions below were confirmed.
+  - **Built:** `POST /api/v1/invitations/{id}/order` (in `invitations.py`); `_activate_event_for_payment` became `_activate_payment`, which handles an event, an invitation, or both; `publish_invitation` is shared by verify, the webhook and the "already paid" path; `PaymentResponse` has `invitationId` and `invitationStatus`. Tests are in `tests/api/test_invitation_payments.py` (18).
+  - **Decisions (confirmed by the user):**
+    1. **One open order per invitation.** A second call (another tab, a retry) returns the same Razorpay order, so nobody is charged twice for one page. A failed payment frees the way for a fresh order.
+    2. **Longer name hold once an order exists:** 3 hours (`PAYMENT_HOLD_MINUTES`), not the 30-minute draft hold, so a buyer in the bank's payment window cannot lose their name. It reuses `slug_reserved_at`, so there is no new column.
+    3. **Money taken but the page can't be published** (name lost anyway, date now past the cap, page taken down): the payment still records `success`, the page stays unpublished, and the problem is logged at error level. The payment is never undone from inside a webhook. If the owner fixes it and calls `/order` again, they get a `409 "You have already paid"` and the page publishes, with no second charge.
+    4. The date cap at publishing is checked against the payment time, as the plan says.
+  - **Still open:** no refund or support path for a paid-but-unpublishable page beyond the log line. That is an operations decision (see Q7).
 
 ### B6. Expiry worker
 - **Intent:** Delete invitations 180 days after the event.
@@ -313,14 +333,17 @@ The templates were pushed as a demo (public studio, prices, uploads, fake RSVP).
   1. Write the task and register it in `src/workers/app.py`.
   2. Confirm `Payment.invitation_id` becomes NULL after deletion.
 - **Relevant context:** `src/workers/app.py`, `src/workers/tasks/media.py` (task style).
-- **Status:** [ ] pending
+- **Status:** [-] code written, worker tests not yet run against a database (2026-12-28). `ruff` is clean, `mypy` has no errors, and the task registration test passes.
+  - **Built:** `src/workers/tasks/invitations.py` (`_async_delete_expired_invitations` plus the Celery wrapper), registered in `include` and in `beat_schedule` daily at 02:30 UTC. Each expired invitation is handled on its own: R2 files are deleted first, then the row (photo rows go with it by CASCADE; `payments.invitation_id` becomes NULL, so the payment record stays). A failure on one leaves that row for the next run and the rest carry on. Rows another session is editing are skipped (`FOR UPDATE SKIP LOCKED`), and expiry is checked again under the lock in case the owner just moved the date. Tests: `tests/workers/test_invitation_expiry.py` (8).
+  - **Not covered (waiting on open question 4):** unpaid drafts and `pending_payment` rows have no `expires_at`, so they are never deleted, and neither are their photos. The public read already hides expired pages without this job.
+  - **Storage change:** `R2StorageService.delete_objects` logged and swallowed R2 errors, so with R2 down the job would have deleted the row and left the files behind. It now takes `strict=True` (default `False`, so every existing caller behaves exactly as before), and the job uses it. A failed batch raises, the row stays, and the next run retries.
 
 ### B7. Backend tests
 - **Intent:** Cover the payment path and the access rules, as the existing suites do.
 - **Expected outcomes:** `tests/api/test_invitations.py` covers: ownership, content validation, slug rules and reserved words, reservation release, date cap, order amount (149900), verify publishes, webhook publishes, idempotency, expired returns 404, PIN visibility toggle, and event-link ownership. A worker test covers deletion.
 - **Todo:** Reuse `create_test_user` and the Razorpay mock pattern from `tests/api/test_payments.py`.
 - **Relevant context:** `tests/api/test_payments.py`, `tests/conftest.py`.
-- **Status:** [ ] pending
+- **Status:** [-] covered by the tests written alongside B3 to B6 (2026-12-28); closes when the B6 worker tests pass. Mapping of the plan's list: ownership, content validation, slug rules, reservation release, date cap, expired 404, PIN toggle, event-link ownership are in `tests/api/test_invitations.py`; order amount, verify, webhook, idempotency are in `tests/api/test_invitation_payments.py`; photos in `tests/api/test_invitation_assets.py`; worker deletion in `tests/workers/test_invitation_expiry.py`.
 
 ---
 
